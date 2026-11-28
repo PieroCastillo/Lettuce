@@ -34,7 +34,7 @@ auto Device::CreatePipeline(const PrimitiveShadingPipelineDesc& desc) -> Pipelin
         .polygonMode = VK_POLYGON_MODE_FILL,
         .cullMode = VK_CULL_MODE_NONE,
         .frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE,
-        //.lineWidth // dynamic;
+        .lineWidth = 1.0f,
     };
     VkPipelineMultisampleStateCreateInfo multisampleState =
     {
@@ -77,11 +77,10 @@ auto Device::CreatePipeline(const PrimitiveShadingPipelineDesc& desc) -> Pipelin
         .pAttachments = colorBlendAttachments.data(),
     };
 
-    std::array<VkDynamicState, 5> dynamicStates =
+    std::array<VkDynamicState, 4> dynamicStates =
     {
         VK_DYNAMIC_STATE_VIEWPORT,
         VK_DYNAMIC_STATE_SCISSOR,
-        VK_DYNAMIC_STATE_LINE_WIDTH,
         VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT,
         VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT,
     };
@@ -177,7 +176,7 @@ auto Device::CreatePipeline(const MeshShadingPipelineDesc& desc) -> Pipeline
         .polygonMode = VK_POLYGON_MODE_FILL,
         .cullMode = VK_CULL_MODE_NONE,
         .frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE,
-        //.lineWidth // dynamic;
+        .lineWidth = 1.0f,
     };
     VkPipelineMultisampleStateCreateInfo multisampleState =
     {
@@ -220,11 +219,10 @@ auto Device::CreatePipeline(const MeshShadingPipelineDesc& desc) -> Pipeline
         .pAttachments = colorBlendAttachments.data(),
     };
 
-    std::array<VkDynamicState, 5> dynamicStates =
+    std::array<VkDynamicState, 4> dynamicStates =
     {
         VK_DYNAMIC_STATE_VIEWPORT,
         VK_DYNAMIC_STATE_SCISSOR,
-        VK_DYNAMIC_STATE_LINE_WIDTH,
         VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT,
         VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT,
     };
