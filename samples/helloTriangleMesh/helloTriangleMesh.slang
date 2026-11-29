@@ -16,7 +16,7 @@ groupshared DummyPayLoad dummyPayLoad;
 [numthreads(1,1,1)]
 void taskMain(uint3 groupThreadID: SV_GroupThreadID, uint3 dispatchThreadID: SV_DispatchThreadID)
 {
-    DispatchMesh(3, 1, 1, dummyPayLoad);
+    DispatchMesh(1, 1, 1, dummyPayLoad);
 }
 
 [require(mesh, spirv_1_6)]
