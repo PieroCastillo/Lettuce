@@ -6,6 +6,7 @@ Created by @PieroCastillo on 2026-05-17
 
 // standard headers
 #include <cstdint>
+#include <vector>
 
 // project headers
 #include "../Core/basicTypes.hpp"

@@ -367,6 +367,8 @@ namespace Lettuce::Core
         uint64_t vertexShaderInvocations;
         uint64_t taskShaderInvocations;
         uint64_t meshShaderInvocations;
+        uint64_t clippingInvocations;
+        uint64_t clippingPrimitives;
         uint64_t fragmentShaderInvocations;
     };
 

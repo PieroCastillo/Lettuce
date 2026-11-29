@@ -149,9 +149,24 @@ void DeviceImpl::selectGPU(const DeviceDesc& createInfo)
     vkEnumeratePhysicalDevices(m_instance, &gpuCount, nullptr);
     std::vector<VkPhysicalDevice> gpus(gpuCount);
     vkEnumeratePhysicalDevices(m_instance, &gpuCount, gpus.data());
+    
+    VkPhysicalDeviceProperties2 props2 = {};
+    for (auto gpu : gpus)
+    {
+        props2 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+        };
+        vkGetPhysicalDeviceProperties2(gpu, &props2);
 
-    // TODO: impl selection by properties
-    m_physicalDevice = gpus[0];
+        m_physicalDevice = gpu;
+
+        if (props2.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU & !createInfo.preferDedicated)
+            break;
+
+        if (props2.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU & createInfo.preferDedicated)
+            break;
+    }
+    std::println("Selected GPU name: {}", props2.properties.deviceName);
 }
 
 void DeviceImpl::setupFeaturesExtensions()
@@ -639,8 +654,6 @@ void DeviceImpl::setupDevice()
         .pNext = &dbProps,
     };
     vkGetPhysicalDeviceProperties2(m_physicalDevice, &props2);
-
-    std::println("Selected GPU name: {}", props2.properties.deviceName);
 
     props.sampledImageDescriptorSize = dbProps.sampledImageDescriptorSize;
     props.samplerDescriptorSize = dbProps.samplerDescriptorSize;

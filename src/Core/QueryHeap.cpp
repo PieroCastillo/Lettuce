@@ -29,14 +29,21 @@ auto Device::CreateQueryHeap(const QueryHeapDesc& desc) -> QueryHeap
         .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
         .queryType = VK_QUERY_TYPE_PIPELINE_STATISTICS,
         .queryCount = 2 * desc.maxQueryCount,
-        .pipelineStatistics = VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT | VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT,
+        .pipelineStatistics =
+            VK_QUERY_PIPELINE_STATISTIC_VERTEX_SHADER_INVOCATIONS_BIT |
+            VK_QUERY_PIPELINE_STATISTIC_CLIPPING_INVOCATIONS_BIT |
+            VK_QUERY_PIPELINE_STATISTIC_CLIPPING_PRIMITIVES_BIT |
+            VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT,
     };
 
     VkQueryPoolCreateInfo queryMeshCI = {
         .sType = VK_STRUCTURE_TYPE_QUERY_POOL_CREATE_INFO,
         .queryType = VK_QUERY_TYPE_PIPELINE_STATISTICS,
         .queryCount = 3 * desc.maxQueryCount,
-        .pipelineStatistics = VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT | VK_QUERY_PIPELINE_STATISTIC_TASK_SHADER_INVOCATIONS_BIT_EXT | VK_QUERY_PIPELINE_STATISTIC_MESH_SHADER_INVOCATIONS_BIT_EXT,
+        .pipelineStatistics =
+            VK_QUERY_PIPELINE_STATISTIC_FRAGMENT_SHADER_INVOCATIONS_BIT |
+            VK_QUERY_PIPELINE_STATISTIC_TASK_SHADER_INVOCATIONS_BIT_EXT |
+            VK_QUERY_PIPELINE_STATISTIC_MESH_SHADER_INVOCATIONS_BIT_EXT,
     };
 
     VkQueryPool timeQuery;
@@ -64,6 +71,7 @@ void Device::Destroy(QueryHeap query)
 
     impl->queryHeaps.release(query);
 }
+
 auto Device::GetResult(QueryHeap query, PipelineBindPoint bindPoint, uint32_t index) -> QueryResults
 {
     QueryResults res = {};
@@ -88,13 +96,15 @@ auto Device::GetResult(QueryHeap query, PipelineBindPoint bindPoint, uint32_t in
     }
     else if (bindPoint == PipelineBindPoint::Graphics)
     {
-        uint64_t statsData[2];
+        uint64_t statsData[4];
 
         vkGetQueryPoolResults(impl->m_device, queryData.primitiveQuery, index, 1,
-            sizeof(statsData), statsData, sizeof(uint64_t) * 2, VK_QUERY_RESULT_64_BIT);
+            sizeof(statsData), statsData, sizeof(uint64_t) * 4, VK_QUERY_RESULT_64_BIT);
 
         res.vertexShaderInvocations = statsData[0];
-        res.fragmentShaderInvocations = statsData[1];
+        res.clippingInvocations = statsData[1];
+        res.clippingPrimitives = statsData[2];
+        res.fragmentShaderInvocations = statsData[3];
 
         if (SupportMeshShader())
         {
