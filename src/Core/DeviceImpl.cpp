@@ -52,7 +52,7 @@ static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
 
 void DeviceImpl::Create(const DeviceDesc& createInfo)
 {
-    setupInstance();
+    setupInstance(createInfo);
     selectGPU(createInfo);
     setupFeaturesExtensions();
     setupDevice();
@@ -68,12 +68,13 @@ void DeviceImpl::Release()
     vkDestroySemaphore(m_device, computeSemaphore, nullptr);
     vkDestroySemaphore(m_device, transferSemaphore, nullptr);
     vkDestroyDevice(m_device, nullptr);
-    vkDestroyDebugUtilsMessengerEXT(m_instance, m_messenger, nullptr);
+    if (m_messenger != VK_NULL_HANDLE)
+        vkDestroyDebugUtilsMessengerEXT(m_instance, m_messenger, nullptr);
     vkDestroyInstance(m_instance, nullptr);
     volkFinalize();
 }
 
-void DeviceImpl::setupInstance()
+void DeviceImpl::setupInstance(const DeviceDesc& createInfo)
 {
     VkResult res;
     try
@@ -103,7 +104,6 @@ void DeviceImpl::setupInstance()
 #elifdef __linux__
         VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME,
 #endif
-        VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
     };
 
     std::array<const char*, 1> layers = {
@@ -121,17 +121,26 @@ void DeviceImpl::setupInstance()
 
     VkInstanceCreateInfo instanceCI = {
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
-        .pNext = &messengerCI,
+
         .pApplicationInfo = &appInfo,
         .enabledLayerCount = (uint32_t)layers.size(), // Add required layers here
         .ppEnabledLayerNames = layers.data(),
         .enabledExtensionCount = (uint32_t)instanceExtensions.size(), // Add required extensions here
         .ppEnabledExtensionNames = instanceExtensions.data(),
     };
+
+    if (createInfo.requestValidationLayers)
+    {
+        instanceExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+        instanceCI.pNext = &messengerCI;
+    }
+
     handleResult(vkCreateInstance(&instanceCI, nullptr, &m_instance));
     volkLoadInstanceOnly(m_instance);
 
-    handleResult(vkCreateDebugUtilsMessengerEXT(m_instance, &messengerCI, nullptr, &m_messenger));
+
+    if (createInfo.requestValidationLayers)
+        handleResult(vkCreateDebugUtilsMessengerEXT(m_instance, &messengerCI, nullptr, &m_messenger));
 }
 
 void DeviceImpl::selectGPU(const DeviceDesc& createInfo)

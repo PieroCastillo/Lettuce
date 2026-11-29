@@ -234,6 +234,7 @@ namespace Lettuce::Core
     struct DeviceDesc
     {
         bool preferDedicated;
+        bool requestValidationLayers;
     };
 
     struct CommandAllocatorDesc

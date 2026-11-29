@@ -75,7 +75,7 @@ namespace Lettuce::Core
         uint64_t graphicsCurrentValue, computeCurrentValue, transferCurrentValue;
 
         bool supportBufferUsage2;
-        VkDebugUtilsMessengerEXT m_messenger;
+        VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
         std::vector<std::string> availableExtensionsNames;
         std::vector<char*> availableLayersNames;
         std::vector<const char*> requestedExtensionsNames;
@@ -203,7 +203,7 @@ namespace Lettuce::Core
 
         void setDebugName(VkObjectType type, uint64_t handle, const std::string& name);
 
-        void setupInstance();
+        void setupInstance(const DeviceDesc& createInfo);
         void selectGPU(const DeviceDesc& createInfo);
         void setupFeaturesExtensions();
         void setupDevice();
