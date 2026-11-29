@@ -5,7 +5,9 @@
 #include <expected>
 #include <thread>
 #include <chrono>
+#include <iterator>
 #include <print>
+#include <format>
 #include <fstream>
 #include <filesystem>
 #include <source_location>
@@ -126,12 +128,19 @@ void mainLoop()
         accTime += timer.GetDeltaTime();
 
         if (accTime > 1.0f) {
-            std::println("vert shader invocations: {}", opStats.vertexShaderInvocations);
-            std::println("frag shader invocations: {}", opStats.fragmentShaderInvocations);
-            std::println("clip invocations: {}", opStats.clippingInvocations);
-            std::println("clip primitives: {}", opStats.clippingPrimitives);
-            std::println("last shader dispatch took {:05.3f} ms", opStats.ellapsedTime * 1e-6); // ns to ms
-            accTime = 0;
+            Console::printOnLastLines(
+                "Vert shader invocations: {}\n"
+                "Frag shader invocations: {}\n"
+                "Clip invocations: {}\n"
+                "Clip primitives: {}\n"
+                "Last shader dispatch: {:.3f} ms",
+                opStats.vertexShaderInvocations,
+                opStats.fragmentShaderInvocations,
+                opStats.clippingInvocations,
+                opStats.clippingPrimitives,
+                opStats.ellapsedTime * 1e-6
+            );
+            accTime = 0.0f;
         }
 
         glfwPollEvents();
@@ -168,7 +177,7 @@ int main()
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     initWindow();
     initLettuce();
-    std::println("thread count per thread group: {}", device.QueryPreferredThreadCount());
+    Console::println("thread count per thread group: {}", device.QueryPreferredThreadCount());
     createRenderingObjects();
     mainLoop();
     cleanupLettuce();

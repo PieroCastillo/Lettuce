@@ -129,11 +129,16 @@ void mainLoop()
         accTime += timer.GetDeltaTime();
 
         if (accTime > 1.0f) {
-            std::println("mesh shader invocations: {}", opStats.meshShaderInvocations);
-            std::println("frag shader invocations: {}", opStats.fragmentShaderInvocations);
-            std::println("clip invocations: {}", opStats.clippingInvocations);
-            std::println("clip primitives: {}", opStats.clippingPrimitives);
-            std::println("last mesh shader dispatch took {:05.3f} ms", opStats.ellapsedTime * 1e-6); // ns to ms
+            Console::printOnLastLines("mesh shader invocations: {}\n"
+                "frag shader invocations: {}\n"
+                "clip invocations: {}\n"
+                "clip primitives: {}\n"
+                "last mesh shader dispatch took {:05.3f} ms",
+                opStats.meshShaderInvocations,
+                opStats.fragmentShaderInvocations,
+                opStats.clippingInvocations,
+                opStats.clippingPrimitives,
+                opStats.ellapsedTime * 1e-6); // ns to ms
             accTime = 0;
         }
         glfwPollEvents();

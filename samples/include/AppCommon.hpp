@@ -5,8 +5,10 @@ Created by @PieroCastillo on 2026-09-03
 #define SAMPLES_APP_COMMON_HPP
 
 #include <print>
+#include <iostream>
 #include "Lettuce/Lettuce.hpp"
 #include "GLFW/glfw3.h"
+#include "Console.hpp"
 
 #if defined(WIN32_) || defined(_WIN32) || defined(WIN32)
 #define GLFW_EXPOSE_NATIVE_WIN32
@@ -50,5 +52,4 @@ void InitGlfw()
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
 }
-
 #endif // SAMPLES_APP_COMMON_HPP
