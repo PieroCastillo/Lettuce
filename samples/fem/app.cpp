@@ -507,7 +507,7 @@ void execFem()
 
         device->Submit(submitDesc);
         device->WaitFor(QueueType::Graphics);
-        auto stats = device->GetResult(query, PipelineBindPoint::Compute, 0);
+        auto stats = device->GetResult(query, PipelineType::Compute, 0);
         std::println("mark| elements per thread       : {:<10}", elementsPerThread);
         std::println("mark| simulation time on gpu    : {:<8.3f} ms", stats.ellapsedTime * 1e-6); // ns to ms
         std::println("mark| compute shader invocations: {:<10}", stats.computeShaderInvocations);

@@ -124,7 +124,7 @@ void mainLoop()
         device.DisplayFrame(swapchain);
         device.WaitFor(QueueType::Graphics);
 
-        auto opStats = device.GetResult(query, PipelineBindPoint::Graphics, 0);
+        auto opStats = device.GetResult(query, PipelineType::PrimitiveShading, 0);
         accTime += timer.GetDeltaTime();
 
         if (accTime > 1.0f) {

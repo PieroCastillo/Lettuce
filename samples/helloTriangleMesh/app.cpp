@@ -125,19 +125,15 @@ void mainLoop()
         device->DisplayFrame(swapchain);
         device->WaitFor(QueueType::Graphics);
 
-        auto opStats = device->GetResult(query, PipelineBindPoint::Graphics, 0);
+        auto opStats = device->GetResult(query, PipelineType::Mesh, 0);
         accTime += timer.GetDeltaTime();
 
         if (accTime > 1.0f) {
             Console::printOnLastLines("mesh shader invocations: {}\n"
                 "frag shader invocations: {}\n"
-                "clip invocations: {}\n"
-                "clip primitives: {}\n"
                 "last mesh shader dispatch took {:05.3f} ms",
                 opStats.meshShaderInvocations,
                 opStats.fragmentShaderInvocations,
-                opStats.clippingInvocations,
-                opStats.clippingPrimitives,
                 opStats.ellapsedTime * 1e-6); // ns to ms
             accTime = 0;
         }

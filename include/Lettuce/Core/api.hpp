@@ -50,6 +50,7 @@ namespace Lettuce::Core
     enum class SamplerAddressMode : uint8_t { Repeat, ClampToEdge, ClampToBorder, MirroredRepeat };
     enum class CompareOp : uint8_t { Never, Less, Equal, LessOrEqual, Greater, NotEqual, GreaterOrEqual, Always };
     enum class PipelineBindPoint : uint8_t { Graphics, Compute, RayTracing, Count };
+    enum class PipelineType : uint8_t { PrimitiveShading, Mesh, Compute, RayTracing };
     enum class PipelineAccess : uint8_t { Read, Write };
     enum class PipelineStage : uint8_t {
         None,
@@ -467,7 +468,7 @@ namespace Lettuce::Core
         auto CreateQueryHeap(const QueryHeapDesc&) -> QueryHeap;
         void Destroy(QueryHeap);
 
-        auto GetResult(QueryHeap, PipelineBindPoint, uint32_t index) -> QueryResults;
+        auto GetResult(QueryHeap, PipelineType, uint32_t index) -> QueryResults;
 
         // sparse resources
         [[nodiscard]] auto SparseBindAsync(QueueType, MemoryView, std::span<const SparseMemoryBind>) -> WaitToken;
