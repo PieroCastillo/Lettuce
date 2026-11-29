@@ -84,7 +84,7 @@ void DeviceImpl::setupInstance(const DeviceDesc& createInfo)
     catch (...)
     {
         std::cerr << "Volk initialization failed: " << res << std::endl;
-        return;
+        throw LettuceException(LettuceResult::InitializationFailed);
     }
 
     // create info about app & engine
@@ -121,23 +121,24 @@ void DeviceImpl::setupInstance(const DeviceDesc& createInfo)
 
     VkInstanceCreateInfo instanceCI = {
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
-
         .pApplicationInfo = &appInfo,
-        .enabledLayerCount = (uint32_t)layers.size(), // Add required layers here
-        .ppEnabledLayerNames = layers.data(),
-        .enabledExtensionCount = (uint32_t)instanceExtensions.size(), // Add required extensions here
-        .ppEnabledExtensionNames = instanceExtensions.data(),
     };
 
     if (createInfo.requestValidationLayers)
     {
         instanceExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
         instanceCI.pNext = &messengerCI;
+        instanceCI.enabledLayerCount = (uint32_t)layers.size();
+        instanceCI.ppEnabledLayerNames = layers.data();
     }
+
+    // add extensions here due to possible vector reallocation
+    // causing dangling pointer (te perdono por todo ASAN)
+    instanceCI.enabledExtensionCount = (uint32_t)instanceExtensions.size();
+    instanceCI.ppEnabledExtensionNames = instanceExtensions.data();
 
     handleResult(vkCreateInstance(&instanceCI, nullptr, &m_instance));
     volkLoadInstanceOnly(m_instance);
-
 
     if (createInfo.requestValidationLayers)
         handleResult(vkCreateDebugUtilsMessengerEXT(m_instance, &messengerCI, nullptr, &m_messenger));
@@ -149,7 +150,7 @@ void DeviceImpl::selectGPU(const DeviceDesc& createInfo)
     vkEnumeratePhysicalDevices(m_instance, &gpuCount, nullptr);
     std::vector<VkPhysicalDevice> gpus(gpuCount);
     vkEnumeratePhysicalDevices(m_instance, &gpuCount, gpus.data());
-    
+
     VkPhysicalDeviceProperties2 props2 = {};
     for (auto gpu : gpus)
     {
