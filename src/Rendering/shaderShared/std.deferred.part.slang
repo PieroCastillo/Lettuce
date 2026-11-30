@@ -9,7 +9,7 @@ namespace std
 {
 struct DeferredPSOutput
 {
-    uint4 gbufferOutput : SV_Target0;
+    float4 gbufferOutput : SV_Target0;
     uint pickOutput : SV_Target1;
 };
 
@@ -43,7 +43,7 @@ DeferredPSOutput deferredFragBase(DeferredVSOutput input)
 
     // material render target output
     DeferredPSOutput output;
-    output.gbufferOutput = uint4(packedUV, packedDerivatives, packedRotationMaterial, packedTangent);
+    output.gbufferOutput = float4(0.5, 0.3, 0.4, 1);//float4(asfloat(packedUV), asfloat(packedDerivatives), asfloat(packedRotationMaterial), asfloat(packedTangent));
     output.pickOutput = input.pickID;
 
     return output;

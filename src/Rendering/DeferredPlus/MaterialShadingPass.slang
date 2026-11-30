@@ -18,7 +18,7 @@ struct VSOutput
 struct PSOutput
 {
     float4 colorOutput : SV_Target0;
-    uint32_t pickOutput : SV_Target1;
+    // uint32_t pickOutput : SV_Target1;
 };
 
 struct PushConstants
@@ -66,10 +66,10 @@ PSOutput fragMain(VSOutput input)
 
     var depthTexture = sampledTextures[passData.depthTextureIdx];
     var gbuffer = sampledTextures[passData.gbufferTextureIdx];
-    var raw = asuint(gbuffer.Load(pixelCoord));
-
+    var pixel = gbuffer.Load(pixelCoord);
+    var raw = asuint(pixel);
+/*
     // gbuffer decompression
-    // uv
     var uv = std.unpackUnorm2x16(raw.r);
 
     // ddx, ddy
@@ -109,8 +109,8 @@ PSOutput fragMain(VSOutput input)
     for (uint i = 0; i < min(spots.count, std.lighting.MaxSpotLights); ++i)
     {
         color += std.lighting.evaluateSpot(spots, i, worldPos, N, V, material.baseColor.rgb, material.metallic, material.roughness);
-    }
+    }*/
     PSOutput output;
-    output.colorOutput = float4(color, material.baseColor.a);
+    output.colorOutput = pixel;// float4(0.4);// float4(color, material.baseColor.a);
     return output;
 }
