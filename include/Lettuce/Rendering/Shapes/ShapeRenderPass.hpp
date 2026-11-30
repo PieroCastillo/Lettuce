@@ -25,6 +25,8 @@ namespace Lettuce::Rendering::Shapes
     {
         uint32_t fbWidth;
         uint32_t fbHeight;
+        std::optional<QueryRecord> cullQuery;
+        std::optional<QueryRecord> drawQuery;
         // input
         GpuSpan<SceneViewData> sceneViewData;
         GpuSpan<MaterialShadingData> materialShadingData;

@@ -330,12 +330,19 @@ namespace Lettuce::Core
         std::span<const PushAllocationBinding> allocations;
         DescriptorTable descriptorTable;
     };
+    
+    struct QueryRecord
+    {
+        QueryHeap query;
+        uint32_t index;
+    };
 
     struct ExecuteIndirectDesc
     {
         IndirectSet indirectSet;
         uint32_t offset;
         uint32_t maxDrawCount;
+        std::optional<QueryRecord> query = std::nullopt;
     };
 
     struct SparseMemoryBind
@@ -355,11 +362,6 @@ namespace Lettuce::Core
         uint32_t srcOffset;
     };
 
-    struct QueryRecord
-    {
-        QueryHeap query;
-        uint32_t index;
-    };
 
     struct QueryResults
     {

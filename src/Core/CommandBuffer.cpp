@@ -247,6 +247,43 @@ void CommandBuffer::ExecuteIndirect(const ExecuteIndirectDesc& desc)
     auto cmd = (VkCommandBuffer)impl.handle;
     auto buffer = set.indirectSetBuffer;
     auto offset = std::max<uint32_t>(0, desc.offset);
+    auto& query = desc.query;
+
+    auto& queryData = impl.device->queryHeaps.get(query.value().query);
+
+    VkQueryPool queryPool;
+    VkPipelineStageFlags2 srcStage;
+    VkPipelineStageFlags2 dstStage;
+
+    if (query.has_value())
+    {
+        switch (set.type)
+        {
+        case IndirectType::Draw:
+            queryPool = queryData.primitiveQuery;
+            srcStage = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
+            dstStage = VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT;
+            break;
+        case IndirectType::DrawMesh:
+            queryPool = queryData.meshQuery;
+            srcStage = VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT;
+            dstStage = VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT;
+            break;
+        case IndirectType::Dispatch:
+            queryPool = queryData.compQuery;
+            srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+            dstStage = VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT;
+            break;
+        default:
+            break;
+        }
+    }
+
+    if (query.has_value())
+    {
+        vkCmdWriteTimestamp2(cmd, srcStage, queryData.timeQuery, query.value().index * 2);
+        vkCmdBeginQuery(cmd, queryPool, query.value().index * 2, 0);
+    }
 
     switch (set.type)
     {
@@ -261,6 +298,12 @@ void CommandBuffer::ExecuteIndirect(const ExecuteIndirectDesc& desc)
         break;
     default:
         break;
+    }
+
+    if (query.has_value())
+    {
+        vkCmdEndQuery(cmd, queryPool, query.value().index);
+        vkCmdWriteTimestamp2(cmd, dstStage, queryData.timeQuery, (query.value().index * 2) + 1);
     }
 }
 

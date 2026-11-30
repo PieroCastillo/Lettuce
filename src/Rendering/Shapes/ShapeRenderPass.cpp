@@ -166,7 +166,7 @@ void ShapeRenderPass::Record(CommandBuffer& cmd, const ShapeRenderPassRecordDesc
     cmd.BindPipeline(pBuild);
     cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Compute);
     cmd.PushAllocations({ allocs, m_descriptorTable });
-    cmd.Dispatch(groupCountX, 1, 1);
+    cmd.Dispatch(groupCountX, 1, 1, desc.cullQuery);
 
     cmd.Barrier({ bCompInd });
 
@@ -175,6 +175,6 @@ void ShapeRenderPass::Record(CommandBuffer& cmd, const ShapeRenderPassRecordDesc
     cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Graphics);
     cmd.PushAllocations({ allocs, m_descriptorTable });
     // TODO: apply culling
-    cmd.ExecuteIndirect({ m_indirect, 0, desc.instances.size() });
+    cmd.ExecuteIndirect({ m_indirect, 0, desc.instances.size(), desc.drawQuery });
     cmd.EndRendering();
 }

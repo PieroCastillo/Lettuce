@@ -390,9 +390,9 @@ namespace Lettuce::Core
         case RenderTargetType::ColorRGB_R32UInt:
             return VK_COLOR_COMPONENT_R_BIT;
         case RenderTargetType::ColorRGB_sRGB:
-            return VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_R_BIT;
+            return VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT;
         case RenderTargetType::ColorRGBA_sRGB:
-            return VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_R_BIT;
+            return VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT;
         default:
             return {};
         }

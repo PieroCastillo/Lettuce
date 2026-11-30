@@ -18,6 +18,7 @@ namespace Lettuce::Rendering::DeferredPlus
     {
         Device& device;
         DescriptorTable descriptorTable;
+        Format colorOutputFormat;
     };
 
     struct MaterialShadingPassRecordDesc
