@@ -249,14 +249,13 @@ void CommandBuffer::ExecuteIndirect(const ExecuteIndirectDesc& desc)
     auto offset = std::max<uint32_t>(0, desc.offset);
     auto& query = desc.query;
 
-    auto& queryData = impl.device->queryHeaps.get(query.value().query);
-
     VkQueryPool queryPool;
     VkPipelineStageFlags2 srcStage;
     VkPipelineStageFlags2 dstStage;
 
     if (query.has_value())
     {
+        auto& queryData = impl.device->queryHeaps.get(query.value().query);
         switch (set.type)
         {
         case IndirectType::Draw:
@@ -277,10 +276,7 @@ void CommandBuffer::ExecuteIndirect(const ExecuteIndirectDesc& desc)
         default:
             break;
         }
-    }
 
-    if (query.has_value())
-    {
         vkCmdWriteTimestamp2(cmd, srcStage, queryData.timeQuery, query.value().index * 2);
         vkCmdBeginQuery(cmd, queryPool, query.value().index * 2, 0);
     }
@@ -302,6 +298,8 @@ void CommandBuffer::ExecuteIndirect(const ExecuteIndirectDesc& desc)
 
     if (query.has_value())
     {
+        auto& queryData = impl.device->queryHeaps.get(query.value().query);
+
         vkCmdEndQuery(cmd, queryPool, query.value().index);
         vkCmdWriteTimestamp2(cmd, dstStage, queryData.timeQuery, (query.value().index * 2) + 1);
     }
