@@ -171,34 +171,34 @@ auto AssetLoader::LoadGtlfAsGeometry(Device* pDevice, std::string_view pathStr) 
         for (auto& prim : mesh.primitives)
         {
             // get attributes and accesors
-            auto* posIt = prim.findAttribute("POSITION");
-            auto* norIt = prim.findAttribute("NORMAL");
-            auto* tanIt = prim.findAttribute("TANGENT");
-            auto* uvsIt = prim.findAttribute("TEXCOORD_0");
+            auto posIt = prim.findAttribute("POSITION");
+            auto norIt = prim.findAttribute("NORMAL");
+            auto tanIt = prim.findAttribute("TANGENT");
+            auto uvsIt = prim.findAttribute("TEXCOORD_0");
 
             auto& posAcc = asset->accessors[posIt->accessorIndex];
-            auto& norAcc = asset->accessors[norIt->accessorIndex];
-            auto& tanAcc = asset->accessors[tanIt->accessorIndex];
-            auto& uvsAcc = asset->accessors[uvsIt->accessorIndex];
+            auto* norAcc = (norIt != prim.attributes.end()) ? &asset->accessors[norIt->accessorIndex] : nullptr;
+            auto* tanAcc = (tanIt != prim.attributes.end()) ? &asset->accessors[tanIt->accessorIndex] : nullptr;;
+            auto* uvsAcc = (uvsIt != prim.attributes.end()) ? &asset->accessors[uvsIt->accessorIndex] : nullptr;;
             auto& idxAcc = asset->accessors[prim.indicesAccessor.value()];
 
             const auto posCount = posAcc.count;
-            const auto norCount = norIt != prim.attributes.end() ? norAcc.count : 0;
-            const auto tanCount = tanIt != prim.attributes.end() ? tanAcc.count : 0;
-            const auto uvsCount = uvsIt != prim.attributes.end() ? uvsAcc.count : 0;
+            const auto norCount = norAcc ? norAcc->count : 0;
+            const auto tanCount = tanAcc ? tanAcc->count : 0;
+            const auto uvsCount = uvsAcc ? uvsAcc->count : 0;
             const auto idxCount = idxAcc.count;
 
             // get sizes, resize vectors at sources and do copies
-            tempPosStream.resize(posAcc.count);
-            tempNorStream.resize(norAcc.count);
-            tempTanStream.resize(tanAcc.count);
-            tempUvsStream.resize(uvsAcc.count);
-            tempIdxStream.resize(idxAcc.count);
+            tempPosStream.resize(posCount);
+            tempNorStream.resize(norCount);
+            tempTanStream.resize(tanCount);
+            tempUvsStream.resize(uvsCount);
+            tempIdxStream.resize(idxCount);
 
             fastgltf::copyFromAccessor<float3>(asset.get(), posAcc, tempPosStream.data());
-            if (norCount > 0) fastgltf::copyFromAccessor<float3>(asset.get(), norAcc, tempNorStream.data());
-            if (tanCount > 0) fastgltf::copyFromAccessor<float4>(asset.get(), tanAcc, tempTanStream.data());
-            if (uvsCount > 0) fastgltf::copyFromAccessor<float2>(asset.get(), uvsAcc, tempUvsStream.data());
+            if (norCount > 0) fastgltf::copyFromAccessor<float3>(asset.get(), *norAcc, tempNorStream.data());
+            if (tanCount > 0) fastgltf::copyFromAccessor<float4>(asset.get(), *tanAcc, tempTanStream.data());
+            if (uvsCount > 0) fastgltf::copyFromAccessor<float2>(asset.get(), *uvsAcc, tempUvsStream.data());
             fastgltf::copyFromAccessor<uint32_t>(asset.get(), idxAcc, tempIdxStream.data());
 
             auto maxMeshlets = meshopt_buildMeshletsBound(idxAcc.count, maxVertices, maxTriangles);
