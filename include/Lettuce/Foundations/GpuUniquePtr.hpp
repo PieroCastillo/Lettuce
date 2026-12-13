@@ -68,12 +68,7 @@ namespace Lettuce::Foundations
         /// @brief Destructor.
         ~GpuUniquePtr()
         {
-            if (m_memView.generation == 0)
-                return;
-
-            m_device->Destroy(m_memView);
-            m_memView = {};
-            m_info = {};
+            reset();
         }
 
         auto byteSize() const noexcept -> uint32_t { return sizeof(T); }

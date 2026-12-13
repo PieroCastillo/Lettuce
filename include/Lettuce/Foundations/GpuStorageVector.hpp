@@ -45,7 +45,7 @@ namespace Lettuce::Foundations
 
         /// @brief Move Constructor.
         GpuStorageVector(GpuStorageVector&& other) noexcept :
-            m_device(other.m_device),
+            m_device(std::exchange(other.m_device, nullptr)),
             m_memView(std::exchange(other.m_memView, {})),
             m_info(std::exchange(other.m_info, {})),
             m_capacity(std::exchange(other.m_capacity, 0))
@@ -53,7 +53,7 @@ namespace Lettuce::Foundations
         }
 
         /// @brief Copy assignment operator. Deleted.
-        auto operator=(const GpuStorageVector&) -> GpuStorageVector& = delete;
+        auto operator=(const GpuStorageVector&) -> GpuStorageVector & = delete;
 
         /// @brief Move assignment operator
         auto operator=(GpuStorageVector&& other) -> GpuStorageVector&
@@ -79,10 +79,7 @@ namespace Lettuce::Foundations
 
         void reset()
         {
-            if(!m_device)
-                return;
-
-            if (m_memView.generation == 0)
+            if (m_device && m_memView.generation != 0)
                 return;
 
             m_device->Destroy(m_memView);
