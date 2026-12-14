@@ -145,7 +145,14 @@ auto AssetLoader::LoadGtlfAsGeometry(Device* pDevice, std::string_view pathStr) 
 
     auto parser = fastgltf::Parser();
     auto gltfData = fastgltf::GltfDataBuffer::FromPath(path);
-    auto asset = parser.loadGltf(gltfData.get(), path.parent_path(), fastgltf::Options::None);
+    auto options = fastgltf::Options::LoadExternalBuffers;// | fastgltf::Options::LoadExternalImages;
+    auto asset = parser.loadGltf(gltfData.get(), path.parent_path(), options);
+
+    if (asset.error() != fastgltf::Error::None)
+    {
+        std::println("fastgltf Error: {}", fastgltf::getErrorName(asset.error()));
+        throw LettuceException(LettuceResult::NotReady);
+    }
 
     std::vector<float3> tempPosStream;
     std::vector<float3> tempNorStream;

@@ -124,6 +124,9 @@ namespace Lettuce::Core
         VkPhysicalDeviceShaderAtomicFloatFeaturesEXT shaderAtomicFloatFeature = {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_FLOAT_FEATURES_EXT,
         };
+        VkPhysicalDeviceFaultFeaturesKHR deviceFaultFeature = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FAULT_FEATURES_KHR,
+        };
         // recommended features/extensions
         VkPhysicalDeviceDeviceGeneratedCommandsFeaturesEXT deviceGeneratedCommandsFeature = {
             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEVICE_GENERATED_COMMANDS_FEATURES_EXT,

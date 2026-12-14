@@ -79,6 +79,7 @@ target("Lettuce")
 
 local samples = {
     "asyncRecord",
+    "deferredPlusDemo",
     "deferredSpheres",
     "fem",
     "helloTriangle",
