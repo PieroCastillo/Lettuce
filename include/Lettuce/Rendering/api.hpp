@@ -12,6 +12,7 @@ Created by @PieroCastillo on 2025-01-5
 #include "./SceneView.hpp"
 
 #include "./Debug/DebugPass.hpp"
+#include "./DeferredPlus/GeometryPass.hpp"
 #include "./DeferredPlus/MaterialShadingPass.hpp"
 #include "./Shapes/ShapeRenderPass.hpp"
 

@@ -122,7 +122,7 @@ void createRenderingObjects()
 
 void loadModel()
 {
-    std::filesystem::path modelPath = "../../../../external/niagara_bistro/bistro.gltf";
+    std::filesystem::path modelPath = "../../../../external/models/DragonAttenuation.glb";
 
     auto srcs = std::vector<GeometrySource>();
     srcs.push_back(Lettuce::Utils::AssetLoader::LoadGtlfAsGeometry(device.get(), modelPath.string()));
