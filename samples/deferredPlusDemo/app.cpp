@@ -20,6 +20,8 @@ CommandAllocator cmdAlloc;
 
 std::unique_ptr<SceneView> scene;
 std::unique_ptr<Debug::DebugPass> debugPass;
+std::unique_ptr<DeferredPlus::GeometryPass> geometryPass;
+std::unique_ptr<DeferredPlus::MaterialShadingPass> materialPass;
 GpuUniquePtr<SceneViewData> sceneViewData;
 GpuUniquePtr<uint32_t> pickInstanceData;
 
@@ -103,7 +105,7 @@ void createRenderingObjects()
         .width = width,
         .height = height,
         .type = RenderTargetType::Depth_D32,
-        .defaultClearValue = DepthStencilClear {1.0f, 0},
+        .defaultClearValue = DepthStencilClear{ 1.0f, 0 },
     };
     tDepthTarget = device->CreateTextureView(depthDesc);
 
@@ -118,6 +120,21 @@ void createRenderingObjects()
         .colorOutputFormat = device->GetRenderTargetFormat(swapchain),
     };
     debugPass = std::make_unique<Debug::DebugPass>(debugPassDesc);
+
+    DeferredPlus::GeometryPassDesc geomPassDesc = {
+        .device = *device,
+        .descriptorTable = descriptorTable,
+        .maxCulledInstances = 10,
+        .colorOutputFormat = device->GetRenderTargetFormat(swapchain),
+    };
+    geometryPass = std::make_unique<DeferredPlus::GeometryPass>(geomPassDesc);
+
+    DeferredPlus::MaterialShadingPassDesc matPassDesc = {
+        .device = *device,
+        .descriptorTable = descriptorTable,
+        .colorOutputFormat = device->GetRenderTargetFormat(swapchain),
+    };
+    materialPass = std::make_unique<DeferredPlus::MaterialShadingPass>(matPassDesc);
 }
 
 void loadModel()
@@ -188,7 +205,7 @@ void mainLoop()
                 .width = fbSize.width,
                 .height = fbSize.height,
                 .type = RenderTargetType::Depth_D32,
-                .defaultClearValue = DepthStencilClear {1.0f, 0},
+                .defaultClearValue = DepthStencilClear{ 1.0f, 0 },
             };
             tDepthTarget = device->CreateTextureView(depthDesc);
 
@@ -237,6 +254,9 @@ void cleanupLettuce()
     device->WaitFor(QueueType::Graphics);
 
     scene.reset();
+    
+    materialPass.reset();
+    geometryPass.reset();
     debugPass.reset();
 
     sceneViewData.reset();
@@ -255,7 +275,7 @@ void initWindow()
 {
     InitGlfw();
     window = glfwCreateWindow(width, height, "Deferred+ Demo", NULL, NULL);
-    if(!window)
+    if (!window)
     {
         std::println("Failed to create GLFW window.");
         throw;

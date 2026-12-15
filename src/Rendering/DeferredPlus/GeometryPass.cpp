@@ -60,7 +60,7 @@ void GeometryPass::Create(const GeometryPassDesc& desc)
     try
     {
         // load spv
-        auto path = std::string("./shaders/Debug/GeometryPass.spv");
+        auto path = std::string("./shaders/DeferredPlus/GeometryPass.spv");
         auto shader = Loader::LoadSpirv(m_device, path);
 
         auto formats = std::array{ desc.colorOutputFormat, Format::Atomic_R32_UInt };
