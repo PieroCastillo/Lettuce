@@ -84,8 +84,8 @@ void DebugPass::Create(const DebugPassDesc& desc)
             .descriptorTable = desc.descriptorTable,
         };
         pPass = m_device->CreatePipeline(pipelineDesc);
-        isPass = m_device->CreateIndirectSet({ IndirectType::Draw, desc.maxCulledInstances, 0 });
-        mvIndirectDrawCommands = m_device->GetIndirectSetView(isPass);
+        isPass = m_device->CreateIndirectCommandList({ IndirectType::Draw, desc.maxCulledInstances, 0 });
+        mvIndirectDrawCommands = m_device->GetIndirectCommandListView(isPass);
 
         m_device->Destroy(shader);
     }

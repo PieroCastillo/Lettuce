@@ -35,7 +35,7 @@ Ubicación: `include/Lettuce/Core/`, `src/Core/`
 - **Comandos y sincronización:** `CommandAllocator`, `CommandBuffer` (soporte para *transient command buffers* y sincronización automática), `MemoryCopyCmd`.
 - **Recursos y memoria:** Sistema basado en *handles* (`ResourcePool`), `MemoryView`, `TextureView`, `Sampler`, `SparseOps`, `vmaImpl`.
 - **Pipelines y shaders:** `Pipeline`, `ShaderBinary`, `DescriptorTable` (modelo de *Descriptor Heap* para *Storage Textures*, *Samplers* y *Sampled Images*).
-- **Ejecución avanzada y profiling:** `IndirectSet` (soporte de *indirect drawing*), `QueryHeap` (soporte reciente para *queries* de GPU).
+- **Ejecución avanzada y profiling:** `IndirectCommandList` (soporte de *indirect drawing*), `QueryHeap` (soporte reciente para *queries* de GPU).
 
 ### 3.2 `Foundations` — Infraestructura GPU RAII
 Ubicación: `include/Lettuce/Foundations/`, `src/Foundations/`

@@ -92,7 +92,7 @@ namespace Lettuce::Core
         ResourcePool<ShaderBinary, VkShaderModule> shaders;
         ResourcePool<Pipeline, PipelineVK> pipelines;
         ResourcePool<DescriptorTable, DescriptorTableVK> descriptorTables;
-        ResourcePool<IndirectSet, IndirectSetVK> indirectSets;
+        ResourcePool<IndirectCommandList, IndirectCommandListVK> IndirectCommandLists;
         ResourcePool<Swapchain, SwapchainVK> swapchains;
         ResourcePool<CommandAllocator, CommandAllocatorVK> commandAllocators;
         ResourcePool<QueryHeap, QueryHeapVK> queryHeaps;

@@ -48,7 +48,7 @@ namespace Lettuce::Rendering::Shapes
     private:
         Pipeline pBuild;
         Pipeline pPass;
-        IndirectSet m_indirect;
+        IndirectCommandList m_indirect;
         MemoryView m_indirectCommands;
     public:
         ShapeRenderPass() noexcept = default;

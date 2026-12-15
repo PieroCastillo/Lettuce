@@ -26,7 +26,7 @@ namespace Lettuce::Core
     struct ShaderBinaryTag {};
     struct PipelineTag {};
     struct DescriptorTableTag {};
-    struct IndirectSetTag {};
+    struct IndirectCommandListTag {};
     struct SwapchainTag {};
     struct CommandAllocatorTag {};
     struct QueryHeapTag{};
@@ -38,7 +38,7 @@ namespace Lettuce::Core
     using ShaderBinary = Handle<ShaderBinaryTag>;
     using Pipeline = Handle<PipelineTag>;
     using DescriptorTable = Handle<DescriptorTableTag>;
-    using IndirectSet = Handle<IndirectSetTag>;
+    using IndirectCommandList = Handle<IndirectCommandListTag>;
     using Swapchain = Handle<SwapchainTag>;
     using CommandAllocator = Handle<CommandAllocatorTag>;
     using QueryHeap = Handle<QueryHeapTag>;
@@ -194,7 +194,7 @@ namespace Lettuce::Core
         uint32_t storageImageDescriptorCount;
     };
 
-    struct IndirectSetDesc
+    struct IndirectCommandListDesc
     {
         IndirectType type;
         uint32_t maxCount;
@@ -339,7 +339,7 @@ namespace Lettuce::Core
 
     struct ExecuteIndirectDesc
     {
-        IndirectSet indirectSet;
+        IndirectCommandList IndirectCommandList;
         uint32_t offset;
         uint32_t maxDrawCount;
         std::optional<QueryRecord> query = std::nullopt;
@@ -441,10 +441,10 @@ namespace Lettuce::Core
         void PushResourceDescriptors(const PushResourceDescriptorsDesc&);
 
         // Indirect Set
-        auto CreateIndirectSet(const IndirectSetDesc&) -> IndirectSet;
-        void Destroy(IndirectSet);
+        auto CreateIndirectCommandList(const IndirectCommandListDesc&) -> IndirectCommandList;
+        void Destroy(IndirectCommandList);
 
-        auto GetIndirectSetView(IndirectSet) -> MemoryView;
+        auto GetIndirectCommandListView(IndirectCommandList) -> MemoryView;
 
         // Swapchain
         auto CreateSwapchain(const SwapchainDesc&) -> Swapchain;
@@ -513,7 +513,7 @@ namespace Lettuce::Core
         void Barrier(std::span<const BarrierDesc> barriers);
         void Barrier(std::initializer_list<BarrierDesc> barriers) { Barrier(std::span(barriers.begin(), barriers.end())); }
 
-        void ResetCount(IndirectSet);
+        void ResetCount(IndirectCommandList);
         void ResetQueryHeap(QueryHeap);
 
         [[nodiscard]] auto GetImplementation() noexcept -> CommandBufferImpl* { return &impl; }

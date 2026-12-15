@@ -113,10 +113,10 @@ namespace Lettuce::Core
         uint32_t queryCount;
     };
 
-    struct IndirectSetVK
+    struct IndirectCommandListVK
     {
-        VkDeviceMemory indirectSetMemory;
-        VkBuffer indirectSetBuffer;
+        VkDeviceMemory IndirectCommandListMemory;
+        VkBuffer IndirectCommandListBuffer;
         IndirectType type;
         uint32_t stride;
 

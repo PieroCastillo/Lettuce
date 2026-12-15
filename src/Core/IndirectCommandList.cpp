@@ -22,7 +22,7 @@ Indirect Set Layout:
 | count | VkABCIndirectCommand | UserData |... |
 */
 
-auto Device::CreateIndirectSet(const IndirectSetDesc& desc) -> IndirectSet
+auto Device::CreateIndirectCommandList(const IndirectCommandListDesc& desc) -> IndirectCommandList
 {
     auto dev = impl->m_device;
     auto gpu = impl->m_physicalDevice;
@@ -80,19 +80,19 @@ auto Device::CreateIndirectSet(const IndirectSetDesc& desc) -> IndirectSet
     DebugPrint("[INDIRECT SET]", "memory size: {}", bufferSize);
     auto memVw = impl->memories.allocate({ buffer, mem, bufferSize, 0, nullptr,  address, VK_NULL_HANDLE, true });
     // TODO: impl Device Generated Commands
-    return impl->indirectSets.allocate({ mem, buffer, desc.type, stride, bufferSize, address, VK_NULL_HANDLE, VK_NULL_HANDLE,memVw });
+    return impl->IndirectCommandLists.allocate({ mem, buffer, desc.type, stride, bufferSize, address, VK_NULL_HANDLE, VK_NULL_HANDLE,memVw });
 }
 
-void Device::Destroy(IndirectSet indirectSet)
+void Device::Destroy(IndirectCommandList IndirectCommandList)
 {
-    auto& info = impl->indirectSets.get(indirectSet);
+    auto& info = impl->IndirectCommandLists.get(IndirectCommandList);
 
-    vkDestroyBuffer(impl->m_device, info.indirectSetBuffer, 0);
-    vkFreeMemory(impl->m_device, info.indirectSetMemory, 0);
-    impl->indirectSets.release(indirectSet);
+    vkDestroyBuffer(impl->m_device, info.IndirectCommandListBuffer, 0);
+    vkFreeMemory(impl->m_device, info.IndirectCommandListMemory, 0);
+    impl->IndirectCommandLists.release(IndirectCommandList);
 }
 
-auto Device::GetIndirectSetView(IndirectSet indirectSet) -> MemoryView
+auto Device::GetIndirectCommandListView(IndirectCommandList IndirectCommandList) -> MemoryView
 {
-    return impl->indirectSets.get(indirectSet).memView;
+    return impl->IndirectCommandLists.get(IndirectCommandList).memView;
 }

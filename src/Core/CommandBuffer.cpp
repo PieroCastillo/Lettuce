@@ -243,9 +243,9 @@ void CommandBuffer::DrawMesh(uint32_t x, uint32_t y, uint32_t z, std::optional<Q
 
 void CommandBuffer::ExecuteIndirect(const ExecuteIndirectDesc& desc)
 {
-    auto& set = impl.device->indirectSets.get(desc.indirectSet);
+    auto& set = impl.device->IndirectCommandLists.get(desc.IndirectCommandList);
     auto cmd = (VkCommandBuffer)impl.handle;
-    auto buffer = set.indirectSetBuffer;
+    auto buffer = set.IndirectCommandListBuffer;
     auto offset = std::max<uint32_t>(0, desc.offset);
     auto& query = desc.query;
 
@@ -354,9 +354,9 @@ void CommandBuffer::Barrier(std::span<const BarrierDesc> barriers)
     vkCmdPipelineBarrier2((VkCommandBuffer)impl.handle, &depInfo);
 }
 
-void CommandBuffer::ResetCount(IndirectSet indirectSet)
+void CommandBuffer::ResetCount(IndirectCommandList IndirectCommandList)
 {
-    vkCmdFillBuffer((VkCommandBuffer)impl.handle, impl.device->indirectSets.get(indirectSet).indirectSetBuffer, 0, sizeof(uint32_t), 0);
+    vkCmdFillBuffer((VkCommandBuffer)impl.handle, impl.device->IndirectCommandLists.get(IndirectCommandList).IndirectCommandListBuffer, 0, sizeof(uint32_t), 0);
 }
 
 void CommandBuffer::ResetQueryHeap(QueryHeap query)

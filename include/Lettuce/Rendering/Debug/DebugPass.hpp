@@ -44,7 +44,7 @@ namespace Lettuce::Rendering::Debug
     private:
         Pipeline pPass;
         Pipeline pBuildCommands;
-        IndirectSet isPass;
+        IndirectCommandList isPass;
         MemoryView mvIndirectDrawCommands;
     public:
         DebugPass() noexcept = default;

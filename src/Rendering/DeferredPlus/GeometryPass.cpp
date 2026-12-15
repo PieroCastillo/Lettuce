@@ -83,8 +83,8 @@ void GeometryPass::Create(const GeometryPassDesc& desc)
             .descriptorTable = desc.descriptorTable,
         };
         pPass = m_device->CreatePipeline(pipelineDesc);
-        m_indirect = m_device->CreateIndirectSet({ IndirectType::Draw, desc.maxCulledInstances, 0 });
-        m_indirectCommands = m_device->GetIndirectSetView(m_indirect);
+        m_indirect = m_device->CreateIndirectCommandList({ IndirectType::Draw, desc.maxCulledInstances, 0 });
+        m_indirectCommands = m_device->GetIndirectCommandListView(m_indirect);
 
         m_device->Destroy(shader);
     }

@@ -88,8 +88,8 @@ void ShapeRenderPass::Create(const ShapeRenderPassDesc& desc)
 
         m_device->Destroy(shader);
 
-        m_indirect = m_device->CreateIndirectSet({ IndirectType::Draw, desc.maxCommands, 0 });
-        m_indirectCommands = m_device->GetIndirectSetView(m_indirect);
+        m_indirect = m_device->CreateIndirectCommandList({ IndirectType::Draw, desc.maxCommands, 0 });
+        m_indirectCommands = m_device->GetIndirectCommandListView(m_indirect);
     }
     catch (...)
     {

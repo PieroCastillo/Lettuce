@@ -51,7 +51,7 @@
 - [ ] **Consolidar `DeferredPlus / MaterialShadingPass`:**
   - Iluminación PBR completa, múltiples luces (Tiled/Clustered Deferred+), y sombras con `std.lighting.csm.part.slang`.
 - [ ] **GPU-Driven Rendering:**
-  - Aprovechar `IndirectSet`, `meshoptimizer` y *Mesh Shaders* (`helloTriangleMesh`) para *frustum/occlusion culling* en GPU y *LOD* automático.
+  - Aprovechar `IndirectCommandList`, `meshoptimizer` y *Mesh Shaders* (`helloTriangleMesh`) para *frustum/occlusion culling* en GPU y *LOD* automático.
 - [ ] **Post-Procesado Modular:**
   - Passes integrables estándar: *Tone Mapping*, *Bloom*, *FXAA/TAA*, *SSAO/GTAO*.
 - [ ] **Multi-threading:**

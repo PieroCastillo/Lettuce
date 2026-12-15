@@ -51,7 +51,7 @@ void initLettuce()
 
     swapchain = device.CreateSwapchain(GetSwapchainDesc(window));
 
-    IndirectSetDesc indirectSetDesc = {
+    IndirectCommandListDesc IndirectCommandListDesc = {
         .type = IndirectType::Draw,
         .maxCount = 128,
         .userDataSize = 0,

@@ -28,7 +28,7 @@ uint32_t height = 768;
 Device device;
 Swapchain swapchain;
 DescriptorTable descriptorTable;
-IndirectSet indirectSet;
+IndirectCommandList IndirectCommandList;
 Pipeline cullPipeline;
 Pipeline rgbPipeline;
 CommandAllocator cmdAlloc;
@@ -50,13 +50,13 @@ void initLettuce()
     };
     cmdAlloc = device.CreateCommandAllocator(cmdAllocDesc);
 
-    IndirectSetDesc indirectSetDesc = {
+    IndirectCommandListDesc IndirectCommandListDesc = {
         .type = IndirectType::Draw,
         .maxCount = 128,
         .userDataSize = 0,
     };
-    indirectSet = device.CreateIndirectSet(indirectSetDesc);
-    indirectView = device.GetIndirectSetView(indirectSet);
+    IndirectCommandList = device.CreateIndirectCommandList(IndirectCommandListDesc);
+    indirectView = device.GetIndirectCommandListView(IndirectCommandList);
 
     MemoryViewDesc partVwDesc = {
         .size = 128 * sizeof(ParticleOut),
@@ -144,7 +144,7 @@ void mainLoop()
         cmd.BindPipeline(rgbPipeline);
         cmd.PushAllocations(pushDesc);
         ExecuteIndirectDesc execIndirectDesc = {
-            .indirectSet = indirectSet,
+            .IndirectCommandList = IndirectCommandList,
             .maxDrawCount = 128,
         };
         cmd.ExecuteIndirect(execIndirectDesc);
@@ -174,7 +174,7 @@ void cleanupLettuce()
     device.Destroy(cullPipeline);
     device.Destroy(descriptorTable);
 
-    device.Destroy(indirectSet);
+    device.Destroy(IndirectCommandList);
     device.Destroy(cmdAlloc);
     device.Destroy(swapchain);
     device.Destroy();

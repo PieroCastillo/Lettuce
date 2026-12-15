@@ -44,7 +44,7 @@ namespace Lettuce::Rendering::DeferredPlus
     private:
         Pipeline pBuild;
         Pipeline pPass;
-        IndirectSet m_indirect;
+        IndirectCommandList m_indirect;
         MemoryView m_indirectCommands;
     public:
         GeometryPass() noexcept = default;
