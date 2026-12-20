@@ -63,7 +63,7 @@ void GeometryPass::Create(const GeometryPassDesc& desc)
         auto path = std::string("./shaders/DeferredPlus/GeometryPass.spv");
         auto shader = Loader::LoadSpirv(m_device, path);
 
-        auto formats = std::array{ desc.colorOutputFormat, Format::Atomic_R32_UInt };
+        auto formats = std::array{ Format::Raw_RGBA32_SFloat, Format::Atomic_R32_UInt };
 
         ComputePipelineDesc compDesc = {
             .compEntryPoint = "buildCommandsMain",

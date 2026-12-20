@@ -112,6 +112,7 @@ std.DeferredVSOutput vertMain(uint vertexID: SV_VulkanVertexID, uint instanceID:
 
     var worldPos = mul(instance.localTransform, float4(position, 1.0));
     // var normalMatrix = transpose((float3x3)instance.invTransform);
+    // var approxNormal = normalize(cross(p1 - p0,  p2 - p0));
     // var worldNormal = normalize(mul(normalMatrix, localNormal));
     // var worldTangent = normalize(mul((float3x3)instance.transform, localTangent));
     output.position = mul(sceneViewData.viewProj, float4(worldPos.xyz, 1.0));

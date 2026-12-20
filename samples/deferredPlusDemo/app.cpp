@@ -10,9 +10,6 @@ using namespace Lettuce::Rendering;
 
 GLFWwindow* window;
 
-uint32_t width = 1366;
-uint32_t height = 768;
-
 std::unique_ptr<Device> device;
 Swapchain swapchain;
 DescriptorTable descriptorTable;
@@ -22,19 +19,42 @@ std::unique_ptr<SceneView> scene;
 std::unique_ptr<Debug::DebugPass> debugPass;
 std::unique_ptr<DeferredPlus::GeometryPass> geometryPass;
 std::unique_ptr<DeferredPlus::MaterialShadingPass> materialPass;
+
 GpuUniquePtr<SceneViewData> sceneViewData;
 GpuUniquePtr<uint32_t> pickInstanceData;
 
-TextureView tDepthTarget;
-TextureView tPickTexture;
+GpuUniquePtr<SunLightData> sunLightData;
+GpuUniquePtr<SpotLightData> spotLightData;
+GpuUniquePtr<CascadeShadowMapData>  shadowData;
+GpuMappedVector<MaterialPBRStorage> materials;
+GpuUniquePtr<MaterialShadingData> materialShadingData;
+
+Sampler sampler;
+
+TextureView tDepthTarget = TextureView::Null();
+TextureView tPickTexture = TextureView::Null();
+TextureView tGeometryTarget = TextureView::Null();
 
 Lettuce::Utils::FrameTimer timer;
 Lettuce::Utils::Camera3DDesc camera2Desc;
 Lettuce::Utils::Camera3D camera2(camera2Desc); // explicit constructor
 
+uint32_t width = 1366;
+uint32_t height = 768;
+uint32_t oldFbWidth = width;
+uint32_t oldFbHeight = height;
 double xprev = width / 2;
 double yprev = height / 2;
 bool wasMousePressed = false;
+
+enum class RebuildType {
+    FirstTime,
+    Loop,
+    Destroy,
+};
+
+constexpr uint32_t depthTexHeapIdx() { return 0; }
+constexpr uint32_t gbufferTexHeapIdx() { return 1; }
 
 void UpdateCamera2()
 {
@@ -87,11 +107,17 @@ void initLettuce()
     cmdAlloc = device->CreateCommandAllocator(cmdAllocDesc);
 }
 
-void createRenderingObjects()
+void rebuildTargets(RebuildType type)
 {
-    // load buffers
-    sceneViewData = GpuUniquePtr<SceneViewData>(*device);
-    pickInstanceData = GpuUniquePtr<uint32_t>(*device);
+    if (type != RebuildType::FirstTime)
+    {
+        device->Destroy(tDepthTarget);
+        device->Destroy(tGeometryTarget);
+        device->Destroy(tPickTexture);
+    }
+
+    if (type == RebuildType::Destroy)
+        return;
 
     RenderTargetDesc pickDesc = {
         .width = width,
@@ -101,6 +127,14 @@ void createRenderingObjects()
     };
     tPickTexture = device->CreateTextureView(pickDesc);
 
+    RenderTargetDesc geometryDesc = {
+        .width = width,
+        .height = height,
+        .type = RenderTargetType::ColorRGBA_sRGB,
+        .defaultClearValue = ColorClear{},
+    };
+    tGeometryTarget = device->CreateTextureView(geometryDesc);
+
     RenderTargetDesc depthDesc = {
         .width = width,
         .height = height,
@@ -109,10 +143,29 @@ void createRenderingObjects()
     };
     tDepthTarget = device->CreateTextureView(depthDesc);
 
-    // load pipelines
+    std::array<std::pair<uint32_t, TextureView>, 2> texDescs;
+    texDescs[0] = { depthTexHeapIdx(), tDepthTarget };
+    texDescs[1] = { gbufferTexHeapIdx(), tGeometryTarget };
+
+    PushResourceDescriptorsDesc pushDesc = {
+        .sampledTextures = std::span(texDescs),
+        .descriptorTable = descriptorTable,
+    };
+    device->PushResourceDescriptors(pushDesc);
+}
+
+void createRenderingObjects()
+{
+    // load buffers
+    sceneViewData = GpuUniquePtr<SceneViewData>(*device);
+    pickInstanceData = GpuUniquePtr<uint32_t>(*device);
+
     DescriptorTableDesc descriptorTableDesc = { 4,4,4 };
     descriptorTable = device->CreateDescriptorTable(descriptorTableDesc);
 
+    rebuildTargets(RebuildType::FirstTime);
+
+    // load pipelines
     Debug::DebugPassDesc debugPassDesc = {
         .device = *device,
         .descriptorTable = descriptorTable,
@@ -125,7 +178,6 @@ void createRenderingObjects()
         .device = *device,
         .descriptorTable = descriptorTable,
         .maxCulledInstances = 10,
-        .colorOutputFormat = device->GetRenderTargetFormat(swapchain),
     };
     geometryPass = std::make_unique<DeferredPlus::GeometryPass>(geomPassDesc);
 
@@ -135,6 +187,12 @@ void createRenderingObjects()
         .colorOutputFormat = device->GetRenderTargetFormat(swapchain),
     };
     materialPass = std::make_unique<DeferredPlus::MaterialShadingPass>(matPassDesc);
+
+    // load samplers
+    sampler = device->CreateSampler({
+        Filter::Linear, Filter::Linear, Filter::Linear,
+        SamplerAddressMode::Repeat,  SamplerAddressMode::Repeat,  SamplerAddressMode::Repeat,
+        1.0f, false });
 }
 
 void loadModel()
@@ -155,8 +213,49 @@ void loadModel()
     std::println("Instance Count: {}", scene->GetInstanceTable().size());
 }
 
-uint32_t oldFbWidth = width;
-uint32_t oldFbHeight = height;
+void loadGPUResources()
+{
+    sunLightData = GpuUniquePtr<SunLightData>(*device);
+    spotLightData = GpuUniquePtr<SpotLightData>(*device);
+    shadowData = GpuUniquePtr<CascadeShadowMapData>(*device);
+    materials = GpuMappedVector<MaterialPBRStorage>(*device, 1);
+    materialShadingData = GpuUniquePtr<MaterialShadingData>(*device);
+
+    materialShadingData->depthTextureIdx = depthTexHeapIdx();
+    materialShadingData->gbufferTextureIdx = gbufferTexHeapIdx();
+
+    std::array<std::pair<uint32_t, Sampler>, 1> samplers;
+    samplers[0] = { 0, sampler };
+
+    // push texture descriptors
+    PushResourceDescriptorsDesc pushDesc = {
+        .samplers = std::span(samplers),
+        .descriptorTable = descriptorTable,
+    };
+    device->PushResourceDescriptors(pushDesc);
+
+    materials[0] = {
+        .baseColor = { 0.8f, 0.8f, 0.8f, 1.0f },
+        .emissive = { 0.0f, 0.0f, 0.0f },
+        .metallic = 0.0f,
+        .roughness = 1.0f,
+    };
+
+    // lights
+    *sunLightData = {
+        .direction = glm::normalize(glm::vec3(-0.5f, 0.8f, 0.4f)),
+        .intensity = 3.0f,
+        .color = { 1.0f, 0.95f, 0.85f },
+        ._padding = 0.0f
+    };
+
+    *spotLightData = {};
+    spotLightData->count = 0;
+
+    *shadowData = {};
+    shadowData->cascadeCount = 0;
+}
+
 void mainLoop()
 {
     timer.Start();
@@ -190,24 +289,8 @@ void mainLoop()
         if (fbSize.width != oldFbWidth || fbSize.height != oldFbHeight) [[unlikely]]
         {
             device->WaitFor(QueueType::Graphics);
-            device->Destroy(tDepthTarget);
-            device->Destroy(tPickTexture);
 
-            RenderTargetDesc pickDesc = {
-                .width = fbSize.width,
-                .height = fbSize.height,
-                .type = RenderTargetType::ColorRGB_R32UInt,
-                .defaultClearValue = ColorClear{},
-            };
-            tPickTexture = device->CreateTextureView(pickDesc);
-
-            RenderTargetDesc depthDesc = {
-                .width = fbSize.width,
-                .height = fbSize.height,
-                .type = RenderTargetType::Depth_D32,
-                .defaultClearValue = DepthStencilClear{ 1.0f, 0 },
-            };
-            tDepthTarget = device->CreateTextureView(depthDesc);
+            rebuildTargets(RebuildType::Loop);
 
             oldFbWidth = fbSize.width;
             oldFbHeight = fbSize.height;
@@ -217,7 +300,14 @@ void mainLoop()
         auto frame = device->GetCurrentRenderTarget(swapchain);
         auto cmd = device->AllocateCommandBuffer(cmdAlloc);
 
-        Debug::DebugPassRecordDesc record = {
+        BarrierDesc bColorFrag = {
+            .srcAccess = PipelineAccess::Write,
+            .srcStage = PipelineStage::ColorAttachmentOutput,
+            .dstAccess = PipelineAccess::Read,
+            .dstStage = PipelineStage::FragmentShader,
+        };
+
+        DeferredPlus::GeometryPassRecordDesc grecord = {
             .fbWidth = fbSize.width,
             .fbHeight = fbSize.height,
             .sceneViewData = GpuSpan(sceneViewData),
@@ -226,11 +316,29 @@ void mainLoop()
             .clusters = scene->GetClustersView(),
             .meshes = scene->GetMeshesView(),
             .culledInstances = scene->GetInstanceTable(),
+            .rtColorOutput = tGeometryTarget,
+            .rtDepth = tDepthTarget,
+            .rtPick = tPickTexture,
+            .clearColorOutput = true,
+        };
+
+        DeferredPlus::MaterialShadingPassRecordDesc materialRec = {
+            .fbWidth = fbSize.width,
+            .fbHeight = fbSize.height,
+            .sceneViewData = GpuSpan(sceneViewData),
+            .materialShadingData = GpuSpan(materialShadingData),
+            .materialStorage = GpuSpan(materials),
+            .sunLightData = GpuSpan(sunLightData),
+            .spotLightData = GpuSpan(spotLightData),
+            .cascadeShadowMapData = GpuSpan(shadowData),
             .rtColorOutput = frame,
             .rtDepth = tDepthTarget,
             .rtPick = tPickTexture,
         };
-        debugPass->Record(cmd, record);
+
+        geometryPass->Record(cmd, grecord);
+        cmd.Barrier({ bColorFrag });
+        materialPass->Record(cmd, materialRec);
 
         std::array<std::span<CommandBuffer>, 1> cmds = { std::span(&cmd, 1) };
 
@@ -253,8 +361,15 @@ void cleanupLettuce()
 {
     device->WaitFor(QueueType::Graphics);
 
+    materialShadingData.reset();
+    materials.reset();
+    shadowData.reset();
+    spotLightData.reset();
+    sunLightData.reset();
+
     scene.reset();
-    
+
+    device->Destroy(sampler);
     materialPass.reset();
     geometryPass.reset();
     debugPass.reset();
@@ -262,9 +377,8 @@ void cleanupLettuce()
     sceneViewData.reset();
     pickInstanceData.reset();
 
+    rebuildTargets(RebuildType::Destroy);
     device->Destroy(descriptorTable);
-    device->Destroy(tDepthTarget);
-    device->Destroy(tPickTexture);
 
     device->Destroy(cmdAlloc);
     device->Destroy(swapchain);
@@ -297,6 +411,7 @@ int main()
     initLettuce();
     createRenderingObjects();
     loadModel();
+    loadGPUResources();
     mainLoop();
     cleanupLettuce();
     cleanupWindow();

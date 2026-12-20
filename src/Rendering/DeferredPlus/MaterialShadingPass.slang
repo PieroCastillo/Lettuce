@@ -65,10 +65,15 @@ PSOutput fragMain(VSOutput input)
     var pi = radians(180);
 
     var depthTexture = sampledTextures[passData.depthTextureIdx];
+    float depth = depthTexture.Load(pixelCoord).r;
+
+    if (depth >= 1.0)
+        discard;
+
     var gbuffer = sampledTextures[passData.gbufferTextureIdx];
     var pixel = gbuffer.Load(pixelCoord);
     var raw = asuint(pixel);
-/*
+
     // gbuffer decompression
     var uv = std.unpackUnorm2x16(raw.r);
 
@@ -89,11 +94,10 @@ PSOutput fragMain(VSOutput input)
     var q = std.unpackUnorm4x8(raw.a) * 2.0 - 1.0;
     q = normalize(q); // correction for 8-bit quantization
     var TBN = std.quaternionToTBN(q);
+
     var material = materialsAddr[materialID];
 
     // surface data
-    float depth = depthTexture.Load(pixelCoord).r;
-
     var worldH = mul(sceneViewData.invViewProj, float4(uv, depth, 1.0));
     var worldPos = worldH.xyz * rcp(worldH.w);
     var N = normalize(TBN[2]);
@@ -101,7 +105,7 @@ PSOutput fragMain(VSOutput input)
 
     float viewDepth = dot(worldPos - sceneViewData.cameraPosition, sceneViewData.cameraForward);
 
-    var color = material.emissive;                                                                             // PBR
+    var color = material.emissive;                                                                               // PBR
     var shadow = std.lighting.sampleCSM(sampledTextures, csm, worldPos, N, normalize(sun.direction), viewDepth); // Sun + CSM
     color += std.lighting.evaluateSun(sun, N, V, material.baseColor.rgb, material.metallic, material.roughness, shadow);
 
@@ -109,8 +113,8 @@ PSOutput fragMain(VSOutput input)
     for (uint i = 0; i < min(spots.count, std.lighting.MaxSpotLights); ++i)
     {
         color += std.lighting.evaluateSpot(spots, i, worldPos, N, V, material.baseColor.rgb, material.metallic, material.roughness);
-    }*/
+    }
     PSOutput output;
-    output.colorOutput = pixel;// float4(0.4);// float4(color, material.baseColor.a);
+    output.colorOutput = float4(color, material.baseColor.a);
     return output;
 }

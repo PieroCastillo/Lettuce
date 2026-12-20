@@ -34,7 +34,7 @@ struct DeferredVSOutput
     float3 worldNormal;
     float4 worldTangent; // xyz = tangent, w = handedness (+1/-1)
 
-    nointerpolation uint materialID;
+    uint materialID;
     nointerpolation uint pickID;
 };
 };

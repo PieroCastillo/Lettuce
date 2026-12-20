@@ -18,7 +18,6 @@ namespace Lettuce::Rendering::DeferredPlus
         Device& device;
         DescriptorTable descriptorTable;
         uint32_t maxCulledInstances;
-        Format colorOutputFormat;
     };
 
     struct GeometryPassRecordDesc
@@ -33,7 +32,7 @@ namespace Lettuce::Rendering::DeferredPlus
         GpuSpan<MeshStorage> meshes;
         GpuSpan<InstanceStorage> culledInstances;
         // output
-        TextureView rtColorOutput;
+        TextureView rtColorOutput; // FORMAT: Raw_RGBA32_SFloat
         TextureView rtDepth;
         TextureView rtPick; // FORMAT: Atomic_R32_UInt
         bool clearColorOutput = true;

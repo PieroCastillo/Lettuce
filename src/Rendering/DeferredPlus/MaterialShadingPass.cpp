@@ -101,7 +101,7 @@ void MaterialShadingPass::Record(CommandBuffer& cmd, const MaterialShadingPassRe
     };
     AttachmentDesc depthAttachment = {
         .renderTarget = desc.rtDepth,
-        .loadOp = LoadOp::Clear,
+        .loadOp = LoadOp::Load,
     };
 
     RenderPassDesc renderPassDesc = {

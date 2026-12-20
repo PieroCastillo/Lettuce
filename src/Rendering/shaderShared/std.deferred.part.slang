@@ -43,7 +43,7 @@ DeferredPSOutput deferredFragBase(DeferredVSOutput input)
 
     // material render target output
     DeferredPSOutput output;
-    output.gbufferOutput = float4(0.5, 0.3, 0.4, 1);//float4(asfloat(packedUV), asfloat(packedDerivatives), asfloat(packedRotationMaterial), asfloat(packedTangent));
+    output.gbufferOutput = float4(asfloat(packedUV), asfloat(packedDerivatives), asfloat(packedRotationMaterial), asfloat(packedTangent));
     output.pickOutput = input.pickID;
 
     return output;

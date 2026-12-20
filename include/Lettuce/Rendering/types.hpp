@@ -88,6 +88,7 @@ namespace Lettuce::Rendering
         float3 emissive;
         float metallic;
         float roughness;
+        float3 padding;
     };
 
     struct SphereStorage
