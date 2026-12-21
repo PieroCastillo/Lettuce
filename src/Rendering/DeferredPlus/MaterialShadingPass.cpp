@@ -127,6 +127,6 @@ void MaterialShadingPass::Record(CommandBuffer& cmd, const MaterialShadingPassRe
     cmd.BindPipeline(pPass);
     cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Graphics);
     cmd.PushAllocations({ allocs, m_descriptorTable });
-    cmd.Draw(6, 1);
+    cmd.Draw(3, 1);
     cmd.EndRendering();
 }

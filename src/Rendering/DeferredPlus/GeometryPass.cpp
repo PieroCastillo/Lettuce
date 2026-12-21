@@ -140,7 +140,6 @@ void GeometryPass::Record(CommandBuffer& cmd, const GeometryPassRecordDesc& desc
         .height = desc.fbHeight,
         .colorAttachments = std::span(colorAttachments),
         .depthStencilAttachment = depthAttachment,
-        .presentAttachmentIdx = 0,
     };
 
     auto allocs = std::array<PushAllocationBinding, 7> {

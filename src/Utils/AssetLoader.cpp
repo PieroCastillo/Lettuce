@@ -88,14 +88,19 @@ auto AssetLoader::LoadKtx2Texture(Device* pDevice, CommandAllocator commandAlloc
 
     DebugPrint("[ASSET LOADER]", "image size: {} KB", imageSize / (1024));
     DebugPrint("[ASSET LOADER]", "image format: {}", kTexture->vkFormat);
+    DebugPrint("[ASSET LOADER]", "KTX: layers={}, faces={}, levels={}, cubemap={}",
+        kTexture->numLayers, kTexture->numFaces,
+        kTexture->numLevels, kTexture->isCubemap);
 
     // may cause UB if it's not correct
     Format format = Core::FromVkFormat((VkFormat)(kTexture->vkFormat));
 
     // create long resource
-    // TODO: impl kTexture->numLevels / mipLevels
+    const uint32_t layerCount = kTexture->numLayers;
+    const uint32_t faceCount = kTexture->numFaces;
+    const uint32_t totalLayers = layerCount * faceCount;
     TextureViewDesc texDesc = {
-        texWidth, texHeight, kTexture->baseDepth, format, texMipLevels, kTexture->numLayers, kTexture->isCubemap,
+        texWidth, texHeight, kTexture->baseDepth, format, texMipLevels, totalLayers, kTexture->isCubemap,
     };
     auto tex = pDevice->CreateTextureView(texDesc);
 
@@ -104,18 +109,29 @@ auto AssetLoader::LoadKtx2Texture(Device* pDevice, CommandAllocator commandAlloc
     // create copies for the first mipmap, next blit levels
     for (uint32_t level = 0; level < kTexture->numLevels; ++level)
     {
-        uint64_t mipOffset;
-        ktxTexture2_GetImageOffset(kTexture, level, 0, 0, &mipOffset);
+        for (uint32_t layer = 0; layer < kTexture->numLayers; ++layer)
+        {
+            for (uint32_t face = 0; face < kTexture->numFaces; ++face)
+            {
+                ktx_size_t imageOffset = 0;
 
-        MemoryToTextureCopy copy = {
-            .srcMemory = stagingBuff,
-            .dstTexture = tex,
-            .srcOffset = (uint32_t)mipOffset,
-            .mipmapLevel = level,
-            .layerBaseLevel = 0,
-            .layerCount = kTexture->numLayers,
-        };
-        cmd.MemoryCopy(copy);
+                const auto result = ktxTexture2_GetImageOffset(kTexture, level, layer, face, &imageOffset);
+
+                if (result != KTX_SUCCESS)
+                    continue;
+
+                MemoryToTextureCopy copy = {
+                    .srcMemory = stagingBuff,
+                    .dstTexture = tex,
+                    .srcOffset = static_cast<uint32_t>(imageOffset),
+                    .mipmapLevel = level,
+                    .layerBaseLevel = layer * kTexture->numFaces + face,
+                    .layerCount = 1,
+                };
+
+                cmd.MemoryCopy(copy);
+            }
+        }
     }
 
     std::array<std::span<CommandBuffer>, 1> cmdArr = { std::span(&cmd, 1) };
