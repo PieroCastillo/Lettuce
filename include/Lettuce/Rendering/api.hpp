@@ -14,6 +14,7 @@ Created by @PieroCastillo on 2025-01-5
 #include "./Debug/DebugPass.hpp"
 #include "./DeferredPlus/GeometryPass.hpp"
 #include "./DeferredPlus/MaterialShadingPass.hpp"
+#include "./Environment/SkyboxPass.hpp"
 #include "./Shapes/ShapeRenderPass.hpp"
 
 #endif // LETTUCE_RENDERING_API_HPP

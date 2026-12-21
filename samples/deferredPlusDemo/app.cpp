@@ -14,9 +14,10 @@ std::unique_ptr<Device> device;
 Swapchain swapchain;
 DescriptorTable descriptorTable;
 CommandAllocator cmdAlloc;
+CommandAllocator copyCmdAlloc;
 
 std::unique_ptr<SceneView> scene;
-std::unique_ptr<Debug::DebugPass> debugPass;
+std::unique_ptr<Environment::SkyboxPass> skyboxPass;
 std::unique_ptr<DeferredPlus::GeometryPass> geometryPass;
 std::unique_ptr<DeferredPlus::MaterialShadingPass> materialPass;
 
@@ -31,6 +32,7 @@ GpuUniquePtr<MaterialShadingData> materialShadingData;
 
 Sampler sampler;
 
+TextureView skybox;
 TextureView tDepthTarget = TextureView::Null();
 TextureView tPickTexture = TextureView::Null();
 TextureView tGeometryTarget = TextureView::Null();
@@ -53,8 +55,11 @@ enum class RebuildType {
     Destroy,
 };
 
+constexpr std::string_view modelPath = "../../../../external/models/DragonAttenuation.glb";
+constexpr std::string_view skyboxPath = "../../../../external/skyboxes/iceEnvironment.ktx2";
 constexpr uint32_t depthTexHeapIdx() { return 0; }
 constexpr uint32_t gbufferTexHeapIdx() { return 1; }
+constexpr uint32_t skyboxTexHeapIdx() { return 2; }
 
 void UpdateCamera2()
 {
@@ -83,6 +88,7 @@ void UpdateCamera2()
 
     *sceneViewData = camera2.Update({ wKeyPressed,aKeyPressed,sKeyPressed, dKeyPressed,static_cast<float>(dt) });
     sceneViewData->instanceCount = scene->GetInstanceTable().size();
+    sceneViewData->skyboxTextureIdx = skyboxTexHeapIdx();
 
     xprev = xpos;
     yprev = ypos;
@@ -105,6 +111,11 @@ void initLettuce()
         .queueType = QueueType::Graphics,
     };
     cmdAlloc = device->CreateCommandAllocator(cmdAllocDesc);
+
+    CommandAllocatorDesc copyAllocDesc = {
+        .queueType = QueueType::Copy,
+    };
+    copyCmdAlloc = device->CreateCommandAllocator(copyAllocDesc);
 }
 
 void rebuildTargets(RebuildType type)
@@ -166,13 +177,12 @@ void createRenderingObjects()
     rebuildTargets(RebuildType::FirstTime);
 
     // load pipelines
-    Debug::DebugPassDesc debugPassDesc = {
+    Environment::SkyboxPassDesc skyboxDesc = {
         .device = *device,
         .descriptorTable = descriptorTable,
-        .maxCulledInstances = 50000,
         .colorOutputFormat = device->GetRenderTargetFormat(swapchain),
     };
-    debugPass = std::make_unique<Debug::DebugPass>(debugPassDesc);
+    skyboxPass = std::make_unique<Environment::SkyboxPass>(skyboxDesc);
 
     DeferredPlus::GeometryPassDesc geomPassDesc = {
         .device = *device,
@@ -197,10 +207,8 @@ void createRenderingObjects()
 
 void loadModel()
 {
-    std::filesystem::path modelPath = "../../../../external/models/DragonAttenuation.glb";
-
     auto srcs = std::vector<GeometrySource>();
-    srcs.push_back(Lettuce::Utils::AssetLoader::LoadGtlfAsGeometry(device.get(), modelPath.string()));
+    srcs.push_back(Lettuce::Utils::AssetLoader::LoadGtlfAsGeometry(device.get(), modelPath));
 
     SceneViewDesc sceneDesc = {
         .device = *device,
@@ -224,16 +232,6 @@ void loadGPUResources()
     materialShadingData->depthTextureIdx = depthTexHeapIdx();
     materialShadingData->gbufferTextureIdx = gbufferTexHeapIdx();
 
-    std::array<std::pair<uint32_t, Sampler>, 1> samplers;
-    samplers[0] = { 0, sampler };
-
-    // push texture descriptors
-    PushResourceDescriptorsDesc pushDesc = {
-        .samplers = std::span(samplers),
-        .descriptorTable = descriptorTable,
-    };
-    device->PushResourceDescriptors(pushDesc);
-
     materials[0] = {
         .baseColor = { 0.8f, 0.8f, 0.8f, 1.0f },
         .emissive = { 0.0f, 0.0f, 0.0f },
@@ -244,7 +242,7 @@ void loadGPUResources()
     // lights
     *sunLightData = {
         .direction = glm::normalize(glm::vec3(-0.5f, 0.8f, 0.4f)),
-        .intensity = 3.0f,
+        .intensity = 50.0f,
         .color = { 1.0f, 0.95f, 0.85f },
         ._padding = 0.0f
     };
@@ -254,6 +252,23 @@ void loadGPUResources()
 
     *shadowData = {};
     shadowData->cascadeCount = 0;
+
+    skybox = Lettuce::Utils::AssetLoader::LoadKtx2Texture(device.get(), copyCmdAlloc, skyboxPath);
+    sceneViewData->skyboxTextureIdx = skyboxTexHeapIdx();
+
+    // push texture & sampler descriptors
+    std::array<std::pair<uint32_t, TextureView>, 1> texDescs;
+    texDescs[0] = { skyboxTexHeapIdx(), skybox };
+
+    std::array<std::pair<uint32_t, Sampler>, 1> samplers;
+    samplers[0] = { 0, sampler };
+
+    PushResourceDescriptorsDesc pushDesc = {
+        .sampledTextures = std::span(texDescs),
+        .samplers = std::span(samplers),
+        .descriptorTable = descriptorTable,
+    };
+    device->PushResourceDescriptors(pushDesc);
 }
 
 void mainLoop()
@@ -307,6 +322,13 @@ void mainLoop()
             .dstStage = PipelineStage::FragmentShader,
         };
 
+        Environment::SkyboxPassRecordDesc skyboxRec = {
+            .fbWidth = fbSize.width,
+            .fbHeight = fbSize.height,
+            .sceneViewData = GpuSpan(sceneViewData),
+            .rtColorOutput = frame,
+        };
+
         DeferredPlus::GeometryPassRecordDesc grecord = {
             .fbWidth = fbSize.width,
             .fbHeight = fbSize.height,
@@ -336,6 +358,7 @@ void mainLoop()
             .rtPick = tPickTexture,
         };
 
+        skyboxPass->Record(cmd, skyboxRec);
         geometryPass->Record(cmd, grecord);
         cmd.Barrier({ bColorFrag });
         materialPass->Record(cmd, materialRec);
@@ -361,6 +384,7 @@ void cleanupLettuce()
 {
     device->WaitFor(QueueType::Graphics);
 
+    device->Destroy(skybox);
     materialShadingData.reset();
     materials.reset();
     shadowData.reset();
@@ -372,7 +396,7 @@ void cleanupLettuce()
     device->Destroy(sampler);
     materialPass.reset();
     geometryPass.reset();
-    debugPass.reset();
+    skyboxPass.reset();
 
     sceneViewData.reset();
     pickInstanceData.reset();
@@ -380,6 +404,7 @@ void cleanupLettuce()
     rebuildTargets(RebuildType::Destroy);
     device->Destroy(descriptorTable);
 
+    device->Destroy(copyCmdAlloc);
     device->Destroy(cmdAlloc);
     device->Destroy(swapchain);
     device.reset();

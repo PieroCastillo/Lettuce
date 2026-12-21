@@ -22,7 +22,7 @@ namespace Lettuce::Rendering
         float3 cameraPosition;
         uint32_t instanceCount;
         float3 cameraForward;
-        float _padding;
+        uint32_t skyboxTextureIdx; // on sampled images Heap
     };
 
     struct MaterialShadingData
