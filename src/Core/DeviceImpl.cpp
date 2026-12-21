@@ -137,28 +137,54 @@ void DeviceImpl::setupInstance(const DeviceDesc& createInfo)
 
 void DeviceImpl::selectGPU(const DeviceDesc& createInfo)
 {
-    uint32_t gpuCount;
+    uint32_t gpuCount = 0;
     vkEnumeratePhysicalDevices(m_instance, &gpuCount, nullptr);
+
+    if (gpuCount == 0)
+        throw std::runtime_error("No Vulkan physical devices found");
+
     std::vector<VkPhysicalDevice> gpus(gpuCount);
     vkEnumeratePhysicalDevices(m_instance, &gpuCount, gpus.data());
 
-    VkPhysicalDeviceProperties2 props2 = {};
+    VkPhysicalDevice dedicatedGPU = VK_NULL_HANDLE;
+    VkPhysicalDevice integratedGPU = VK_NULL_HANDLE;
+
     for (auto gpu : gpus)
     {
-        props2 = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
-        };
-        vkGetPhysicalDeviceProperties2(gpu, &props2);
+        VkPhysicalDeviceProperties props{};
+        vkGetPhysicalDeviceProperties(gpu, &props);
 
-        m_physicalDevice = gpu;
+        DebugPrint("[DEVICE]", "Found GPU: {} ({})", props.deviceName, static_cast<int>(props.deviceType));
 
-        if (props2.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU & !createInfo.preferDedicated)
+        switch (props.deviceType)
+        {
+        case VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU:
+            if (dedicatedGPU == VK_NULL_HANDLE)
+                dedicatedGPU = gpu;
             break;
 
-        if (props2.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU & createInfo.preferDedicated)
+        case VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU:
+            if (integratedGPU == VK_NULL_HANDLE)
+                integratedGPU = gpu;
             break;
+
+        default:
+            break;
+        }
     }
-    std::println("Selected GPU name: {}", props2.properties.deviceName);
+
+    if (createInfo.preferDedicated)
+        m_physicalDevice = dedicatedGPU != VK_NULL_HANDLE ? dedicatedGPU : integratedGPU;
+    else
+        m_physicalDevice = integratedGPU != VK_NULL_HANDLE ? integratedGPU : dedicatedGPU;
+
+    if (m_physicalDevice == VK_NULL_HANDLE)
+        throw std::runtime_error("No suitable hardware Vulkan GPU found");
+
+    VkPhysicalDeviceProperties props{};
+    vkGetPhysicalDeviceProperties(m_physicalDevice, &props);
+
+    DebugPrint("[DEVICE]", "Selected GPU: {}", props.deviceName);
 }
 
 void DeviceImpl::setupFeaturesExtensions()
@@ -283,7 +309,7 @@ void DeviceImpl::setupFeaturesExtensions()
         // TODO: amd does not support this feature :p
         featureMap->meshShader.meshShaderQueries = VK_TRUE;
         appendFeature(featureMap->meshShader);
-        
+
         requestedExtensionsNames.push_back(VK_EXT_MESH_SHADER_EXTENSION_NAME);
     }
 

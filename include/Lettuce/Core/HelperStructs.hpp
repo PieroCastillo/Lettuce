@@ -115,8 +115,8 @@ namespace Lettuce::Core
 
     struct IndirectCommandListVK
     {
-        VkDeviceMemory IndirectCommandListMemory;
-        VkBuffer IndirectCommandListBuffer;
+        VkDeviceMemory indirectCommandListMemory;
+        VkBuffer indirectCommandListBuffer;
         IndirectType type;
         uint32_t stride;
 

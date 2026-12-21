@@ -339,7 +339,7 @@ namespace Lettuce::Core
 
     struct ExecuteIndirectDesc
     {
-        IndirectCommandList IndirectCommandList;
+        IndirectCommandList indirectCommandList;
         uint32_t offset;
         uint32_t maxDrawCount;
         std::optional<QueryRecord> query = std::nullopt;
