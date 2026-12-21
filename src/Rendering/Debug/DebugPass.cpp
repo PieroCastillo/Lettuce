@@ -1,13 +1,12 @@
 // standard headers
-#include <memory>
-#include <memory_resource>
-#include <fstream>
-#include <span>
-#include <vector>
+#include <array>
+#include <string>
+#include <stdexcept>
 
 // project headers
 #include "Lettuce/helper.hpp"
 #include "Lettuce/Core/api.hpp"
+#include "Lettuce/Foundations/Loader.hpp"
 #include "Lettuce/Rendering/Debug/DebugPass.hpp"
 
 using namespace Lettuce::Core;
@@ -25,8 +24,7 @@ DebugPass::~DebugPass()
 }
 
 DebugPass::DebugPass(DebugPass&& other) noexcept
-    : m_device(std::exchange(other.m_device, nullptr)),
-    dtPass(std::move(other.dtPass)),
+    : BasePass(std::exchange(other.m_device, nullptr), std::move(other.m_descriptorTable)),
     pPass(std::move(other.pPass)),
     pBuildCommands(std::move(other.pBuildCommands)),
     isPass(std::move(other.isPass)),
@@ -41,8 +39,8 @@ DebugPass& DebugPass::operator=(DebugPass&& other) noexcept
         Destroy();
 
         m_device = std::exchange(other.m_device, nullptr);
+        m_descriptorTable = std::move(other.m_descriptorTable);
 
-        dtPass = std::move(other.dtPass);
         pPass = std::move(other.pPass);
         pBuildCommands = std::move(other.pBuildCommands);
         isPass = std::move(other.isPass);
@@ -58,20 +56,13 @@ void DebugPass::Create(const DebugPassDesc& desc)
         throw std::logic_error("DebugPass::Create cannot be called from initizalized Device.");
 
     m_device = &desc.device;
-    dtPass = desc.descriptorTable;
+    m_descriptorTable = desc.descriptorTable;
 
     try
     {
         // load spv
-        std::vector<uint32_t> shaderBuffer;
-        auto path = std::string("./src/Rendering/Debug/DebugPass.spv");
-        auto shaderFile = std::ifstream(path, std::ios::ate | std::ios::binary);
-        if (!shaderFile) throw std::runtime_error(path + " does not exist");
-        auto fileSize = (uint32_t)shaderFile.tellg();
-        shaderBuffer.resize(fileSize / sizeof(uint32_t));
-        shaderFile.seekg(0);
-        shaderFile.read((char*)shaderBuffer.data(), fileSize);
-        auto shader = m_device->CreateShader({ shaderBuffer });
+        auto path = std::string("./shaders/Debug/DebugPass.spv");
+        auto shader = Loader::LoadSpirv(m_device, path);
 
         auto formats = std::array{ desc.colorOutputFormat, Format::Atomic_R32_UInt };
 
@@ -93,8 +84,8 @@ void DebugPass::Create(const DebugPassDesc& desc)
             .descriptorTable = desc.descriptorTable,
         };
         pPass = m_device->CreatePipeline(pipelineDesc);
-        isPass = m_device->CreateIndirectSet({ IndirectType::Draw, desc.maxCulledInstances, 0 });
-        mvIndirectDrawCommands = m_device->GetIndirectSetView(isPass);
+        isPass = m_device->CreateIndirectCommandList({ IndirectType::Draw, desc.maxCulledInstances, 0 });
+        mvIndirectDrawCommands = m_device->GetIndirectCommandListView(isPass);
 
         m_device->Destroy(shader);
     }
@@ -114,7 +105,7 @@ void DebugPass::Destroy()
     m_device->Destroy(pBuildCommands);
 
     m_device = nullptr;
-    dtPass = {};
+    m_descriptorTable = {};
     pBuildCommands = {};
     pPass = {};
     isPass = {};
@@ -133,7 +124,7 @@ void DebugPass::Record(CommandBuffer& cmd, const DebugPassRecordDesc& desc)
     AttachmentDesc colorAttachments[2] = {
     {
         .renderTarget = desc.rtColorOutput,
-        .loadOp = LoadOp::Load,
+        .loadOp = desc.clearColorOutput ? LoadOp::Clear : LoadOp::Load,
     },
     {
         .renderTarget = desc.rtPick,
@@ -165,14 +156,14 @@ void DebugPass::Record(CommandBuffer& cmd, const DebugPassRecordDesc& desc)
 
     PushAllocationsDesc pushAllocs = {
         .allocations = allocs,
-        .descriptorTable = dtPass,
+        .descriptorTable = m_descriptorTable,
     };
 
     constexpr uint32_t computeNumThreadsX = 32;
     uint32_t groupCountX = (desc.culledInstances.size() + (computeNumThreadsX - 1)) / computeNumThreadsX;
 
     cmd.BindPipeline(pBuildCommands);
-    cmd.BindDescriptorTable(dtPass, PipelineBindPoint::Compute);
+    cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Compute);
     cmd.PushAllocations(pushAllocs);
     cmd.Dispatch(groupCountX, 1, 1);
 
@@ -181,7 +172,7 @@ void DebugPass::Record(CommandBuffer& cmd, const DebugPassRecordDesc& desc)
     cmd.BeginRendering(renderPassDesc);
 
     cmd.BindPipeline(pPass);
-    cmd.BindDescriptorTable(dtPass, PipelineBindPoint::Graphics);
+    cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Graphics);
     cmd.PushAllocations(pushAllocs);
     cmd.ExecuteIndirect({ isPass, 0, desc.culledInstances.size() });
 

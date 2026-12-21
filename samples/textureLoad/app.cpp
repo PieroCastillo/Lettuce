@@ -52,7 +52,7 @@ void initLettuce()
 void createRenderingObjects()
 {
     // load shaders
-    auto shader = AssetLoader::LoadSpirv(&device, "./samples/textureLoad/textureLoad.spv");
+    auto shader = AssetLoader::LoadSpirv(&device, "shaders/textureLoad/textureLoad.spv");
 
     DescriptorTableDesc descriptorTableDesc = { 4,4,4 };
     descriptorTable = device.CreateDescriptorTable(descriptorTableDesc);
@@ -74,12 +74,12 @@ void createRenderingObjects()
     // create sampler
     SamplerDesc samplerDesc = {
         .magFilter = Filter::Nearest,
-        .minFilter = Filter::Linear,
+        .minFilter = Filter::Nearest,
         .mipmap = Filter::Nearest,
-        .addressModeU = SamplerAddressMode::ClampToBorder,
-        .addressModeV = SamplerAddressMode::ClampToBorder,
-        .addressModeW = SamplerAddressMode::ClampToBorder,
-        .anisotropy = 2.0f
+        .addressModeU = SamplerAddressMode::ClampToEdge,
+        .addressModeV = SamplerAddressMode::ClampToEdge,
+        .addressModeW = SamplerAddressMode::ClampToEdge,
+        .anisotropy = 1.0f
     };
     sampler = device.CreateSampler(samplerDesc);
 

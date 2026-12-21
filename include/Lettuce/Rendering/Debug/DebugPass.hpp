@@ -6,6 +6,7 @@ Created by @PieroCastillo on 2026-05-17
 
 #include "../../Core/api.hpp"
 #include "../../Foundations/api.hpp"
+#include "../BasePass.hpp"
 #include "../types.hpp"
 
 using namespace Lettuce::Foundations;
@@ -35,16 +36,15 @@ namespace Lettuce::Rendering::Debug
         TextureView rtColorOutput;
         TextureView rtDepth;
         TextureView rtPick; // FORMAT: Atomic_R32_UInt
+        bool clearColorOutput = true;
     };
 
-    class DebugPass
+    class DebugPass : public BasePass
     {
     private:
-        Device* m_device = nullptr;
-        DescriptorTable dtPass;
         Pipeline pPass;
         Pipeline pBuildCommands;
-        IndirectSet isPass;
+        IndirectCommandList isPass;
         MemoryView mvIndirectDrawCommands;
     public:
         DebugPass() noexcept = default;

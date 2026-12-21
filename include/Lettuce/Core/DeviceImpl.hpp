@@ -18,6 +18,7 @@ Created by @PieroCastillo on 2025-07-20
 // project headers
 #include "api.hpp"
 #include "common.hpp"
+#include "FeatureMapVk.hpp"
 #include "HelperStructs.hpp"
 #include "ResourcePool.hpp"
 
@@ -61,9 +62,9 @@ namespace Lettuce::Core
     class DeviceImpl
     {
     public:
-        VkDevice m_device;
-        VkInstance m_instance;
-        VkPhysicalDevice m_physicalDevice;
+        VkDevice m_device = VK_NULL_HANDLE;
+        VkInstance m_instance = VK_NULL_HANDLE;
+        VkPhysicalDevice m_physicalDevice = VK_NULL_HANDLE;
         VkQueue m_graphicsQueue;
         VkQueue m_computeQueue;
         VkQueue m_transferQueue;
@@ -75,7 +76,7 @@ namespace Lettuce::Core
         uint64_t graphicsCurrentValue, computeCurrentValue, transferCurrentValue;
 
         bool supportBufferUsage2;
-        VkDebugUtilsMessengerEXT m_messenger;
+        VkDebugUtilsMessengerEXT m_messenger = VK_NULL_HANDLE;
         std::vector<std::string> availableExtensionsNames;
         std::vector<char*> availableLayersNames;
         std::vector<const char*> requestedExtensionsNames;
@@ -92,115 +93,27 @@ namespace Lettuce::Core
         ResourcePool<ShaderBinary, VkShaderModule> shaders;
         ResourcePool<Pipeline, PipelineVK> pipelines;
         ResourcePool<DescriptorTable, DescriptorTableVK> descriptorTables;
-        ResourcePool<IndirectSet, IndirectSetVK> indirectSets;
+        ResourcePool<IndirectCommandList, IndirectCommandListVK> IndirectCommandLists;
         ResourcePool<Swapchain, SwapchainVK> swapchains;
         ResourcePool<CommandAllocator, CommandAllocatorVK> commandAllocators;
         ResourcePool<QueryHeap, QueryHeapVK> queryHeaps;
         ResourcePool<WaitToken, WaitTokenVK> waitTokens;
 
         // physical device features structs
-        // required features/extensions
-        VkPhysicalDeviceVulkan11Features gpuFeatures11 = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_1_FEATURES,
-        };
-        VkPhysicalDeviceVulkan12Features gpuFeatures12 = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_2_FEATURES,
-        };
-        VkPhysicalDeviceVulkan13Features gpuFeatures13 = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_VULKAN_1_3_FEATURES,
-        };
-        VkPhysicalDeviceDescriptorBufferFeaturesEXT descriptorBufferFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DESCRIPTOR_BUFFER_FEATURES_EXT,
-        };
-        VkPhysicalDeviceDynamicRenderingUnusedAttachmentsFeaturesEXT dynamicRenderingUnusedAttachmentsFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_UNUSED_ATTACHMENTS_FEATURES_EXT,
-        };
-        VkPhysicalDeviceFragmentShaderBarycentricFeaturesKHR fragmentShaderBarycentricsFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADER_BARYCENTRIC_FEATURES_KHR,
-        };
-        VkPhysicalDeviceExtendedDynamicState3FeaturesEXT extendedDynamicState3Feature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_EXTENDED_DYNAMIC_STATE_3_FEATURES_EXT,
-        };
-        VkPhysicalDeviceShaderAtomicFloatFeaturesEXT shaderAtomicFloatFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_SHADER_ATOMIC_FLOAT_FEATURES_EXT,
-        };
-        // recommended features/extensions
-        VkPhysicalDeviceDeviceGeneratedCommandsFeaturesEXT deviceGeneratedCommandsFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DEVICE_GENERATED_COMMANDS_FEATURES_EXT,
-        };
-
-        VkPhysicalDeviceGraphicsPipelineLibraryFeaturesEXT graphicsPipelineLibraryFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_GRAPHICS_PIPELINE_LIBRARY_FEATURES_EXT,
-        };
-
-        VkPhysicalDeviceDynamicRenderingLocalReadFeaturesKHR dynamicRenderingLocalReadFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_DYNAMIC_RENDERING_LOCAL_READ_FEATURES_KHR,
-        };
-
-        VkPhysicalDeviceMaintenance5FeaturesKHR maintenance5Feature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MAINTENANCE_5_FEATURES_KHR,
-        };
-
-        VkPhysicalDeviceCooperativeMatrixFeaturesKHR cooperativeMatrixFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_FEATURES_KHR,
-        };
-        VkPhysicalDeviceComputeShaderDerivativesFeaturesKHR computeShaderDerivativesFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COMPUTE_SHADER_DERIVATIVES_PROPERTIES_KHR,
-        };
-
-        // optional features/extensions
-        VkPhysicalDeviceFragmentShadingRateFeaturesKHR fragmentShadingRateFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_FRAGMENT_SHADING_RATE_FEATURES_KHR,
-        };
-        VkPhysicalDeviceMeshShaderFeaturesEXT meshShaderFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_MESH_SHADER_FEATURES_EXT,
-        };
-
-        // raytracing extensions
-        VkPhysicalDeviceAccelerationStructureFeaturesKHR accelerationStructureFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_ACCELERATION_STRUCTURE_FEATURES_KHR,
-        };
-        VkPhysicalDeviceRayQueryFeaturesKHR rayQueryFeature = {
-             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_QUERY_FEATURES_KHR
-        };
-        VkPhysicalDeviceRayTracingPipelineFeaturesKHR rayTracingPipelineFeature = {
-             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_PIPELINE_FEATURES_KHR,
-        };
-        VkPhysicalDeviceRayTracingMaintenance1FeaturesKHR rayTracingMaintenance1Feature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_MAINTENANCE_1_FEATURES_KHR,
-        };
-        VkPhysicalDeviceOpacityMicromapFeaturesEXT opacityMicromapFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_OPACITY_MICROMAP_FEATURES_EXT,
-        };
-        VkPhysicalDeviceRayTracingPositionFetchFeaturesKHR rayTracingPositionFetch = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_POSITION_FETCH_FEATURES_KHR,
-        };
-
-        // raytracing NV extensions
-        VkPhysicalDeviceRayTracingInvocationReorderFeaturesNV rayTracingInvocationReorderFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_INVOCATION_REORDER_FEATURES_NV,
-        };
-        VkPhysicalDeviceRayTracingLinearSweptSpheresFeaturesNV rayTracingLinearSweptSpheresFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_RAY_TRACING_LINEAR_SWEPT_SPHERES_FEATURES_NV,
-        };
-        VkPhysicalDeviceClusterAccelerationStructureFeaturesNV clusterAccelerationStructureFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_CLUSTER_ACCELERATION_STRUCTURE_FEATURES_NV,
-        };
-        VkPhysicalDevicePartitionedAccelerationStructureFeaturesNV partitionedAccelerationStructureFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PARTITIONED_ACCELERATION_STRUCTURE_FEATURES_NV,
-        };
-
-        // other NV extensions
-        VkPhysicalDeviceCooperativeVectorFeaturesNV cooperativeVectorFeature = {
-            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_VECTOR_FEATURES_NV,
-        };
-        VkPhysicalDeviceCooperativeMatrix2FeaturesNV cooperativeMatrix2Feature = {
-             .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_COOPERATIVE_MATRIX_2_FEATURES_NV,
-        };
+        std::unique_ptr<FeatureMapVk> featureMap;
 
         void setDebugName(VkObjectType type, uint64_t handle, const std::string& name);
+        void appendFeature(auto& feature)
+        {
+            feature.pNext = next;
+            next = &feature;
+        };
+        auto exists(const std::vector<std::string>& list, const char* key) -> bool
+        {
+            return std::find_if(list.begin(), list.end(), [&](const std::string& s) { return s == key; }) != list.end();
+        }
 
-        void setupInstance();
+        void setupInstance(const DeviceDesc& createInfo);
         void selectGPU(const DeviceDesc& createInfo);
         void setupFeaturesExtensions();
         void setupDevice();

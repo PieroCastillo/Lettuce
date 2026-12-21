@@ -1,11 +1,12 @@
 /*
-Created by @PieroCastillo on 2026-05-17
+Created by @PieroCastillo on 2026-12-14
 */
-#ifndef LETTUCE_RENDERING_DEBUG_PASS_HPP
-#define LETTUCE_RENDERING_DEBUG_PASS_HPP
+#ifndef LETTUCE_RENDERING_GEOMETRY_PASS_HPP
+#define LETTUCE_RENDERING_GEOMETRY_PASS_HPP
 
 #include "../../Core/api.hpp"
 #include "../../Foundations/api.hpp"
+#include "../BasePass.hpp"
 #include "../types.hpp"
 
 using namespace Lettuce::Foundations;
@@ -26,25 +27,25 @@ namespace Lettuce::Rendering::DeferredPlus
         // input
         GpuSpan<SceneViewData> sceneViewData;
         GpuSpan<float3> positions;
+        GpuSpan<float3> normals;
         GpuSpan<uint8_t> indices;
         GpuSpan<ClusterStorage> clusters;
         GpuSpan<MeshStorage> meshes;
         GpuSpan<InstanceStorage> culledInstances;
         // output
-        TextureView rtColorOutput; // FORMAT: RGBA32
-        TextureView rtDepth; // FORMAT: Depth32
-        TextureView rtMaterial; // FORMAT: Depth16
+        TextureView rtColorOutput; // FORMAT: Raw_RGBA32_SFloat
+        TextureView rtDepth;
         TextureView rtPick; // FORMAT: Atomic_R32_UInt
+        bool clearColorOutput = true;
     };
 
-    class GeometryPass
+    class GeometryPass : public BasePass
     {
     private:
-        Device* m_device = nullptr;
-        DescriptorTable dtPass;
+        Pipeline pBuild;
         Pipeline pPass;
-        IndirectSet isPass;
-        MemoryView mvIndirectDrawCommands;
+        IndirectCommandList m_indirect;
+        MemoryView m_indirectCommands;
     public:
         GeometryPass() noexcept = default;
         explicit GeometryPass(const GeometryPassDesc&);
@@ -63,4 +64,4 @@ namespace Lettuce::Rendering::DeferredPlus
         void Record(CommandBuffer&, const GeometryPassRecordDesc&);
     };
 };
-#endif // LETTUCE_RENDERING_DEBUG_PASS_HPP
+#endif // LETTUCE_RENDERING_GEOMETRY_PASS_HPP

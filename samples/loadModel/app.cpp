@@ -59,7 +59,8 @@ void UpdateCamera2()
         camera2.Rotate({ static_cast<float>(xpos - xprev), static_cast<float>(ypos - yprev) });
     }
 
-    sceneViewData->viewProj = camera2.Update({ wKeyPressed,aKeyPressed,sKeyPressed, dKeyPressed,static_cast<float>(dt) });
+    *sceneViewData = camera2.Update({ wKeyPressed,aKeyPressed,sKeyPressed, dKeyPressed,static_cast<float>(dt) });
+    sceneViewData->instanceCount = scene->GetInstanceTable().size();
 
     xprev = xpos;
     yprev = ypos;
@@ -73,8 +74,8 @@ void initLettuce()
     };
     device = std::make_unique<Device>(deviceCI);
 
-        glfwGetFramebufferSize(window, (int*)&width, (int*)&height);
-        std::println("glfw fb size: {},{}", width, height);
+    glfwGetFramebufferSize(window, (int*)&width, (int*)&height);
+    std::println("glfw fb size: {},{}", width, height);
     swapchain = device->CreateSwapchain(GetSwapchainDesc(window));
 
     CommandAllocatorDesc cmdAllocDesc = {
@@ -252,6 +253,11 @@ void initWindow()
 {
     InitGlfw();
     window = glfwCreateWindow(width, height, "My Lettuce Window", NULL, NULL);
+    if(!window)
+    {
+        std::println("Failed to create GLFW window.");
+        throw;
+    }
     glfwPollEvents();
 }
 

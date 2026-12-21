@@ -21,7 +21,7 @@ void SurfaceImpl::Create(const SurfaceDesc& desc)
     m_startTime = std::chrono::steady_clock::now();
 
     std::vector<uint32_t> shadersBuffer;
-    auto path = std::string("./src/Quimera/comp.surface.spv");
+    auto path = std::string("./shaders/Quimera/comp.surface.spv");
     auto shadersFile = std::ifstream(path, std::ios::ate | std::ios::binary);
     if (!shadersFile) throw std::runtime_error(path + " does not exist");
     auto fileSize = (uint32_t)shadersFile.tellg();
@@ -35,11 +35,11 @@ void SurfaceImpl::Create(const SurfaceDesc& desc)
     vScratchTransforms = GpuStorageVector<float3x3>(desc.device, desc.maxDrawCommands);
     vScratchInvTransforms = GpuStorageVector<float3x3>(desc.device, desc.maxDrawCommands);
 
-    bDrawCommands = Buffer<DrawCommand>(pDevice, desc.maxDrawCommands);
-    bLayouts = Buffer<LayoutStorage>(pDevice, desc.maxDrawCommands);
-    bImplicitGeometry = Buffer<ImplicitGeometryStorage>(pDevice, desc.maxImplicitGeometries);
-    bGlyphGeometry = Buffer<GlyphGeometryStorage>(pDevice, desc.maxImplicitGeometries);
-    bSolidColorBrush = Buffer<SolidColorBrushStorage>(pDevice, desc.maxBrushes);
+    bDrawCommands = GpuMappedVector<DrawCommand>(*pDevice, desc.maxDrawCommands);
+    bLayouts = GpuPoolAllocator<LayoutStorage>(*pDevice, desc.maxDrawCommands);
+    bImplicitGeometry = GpuPoolAllocator<ImplicitGeometryStorage>(*pDevice, desc.maxImplicitGeometries);
+    bGlyphGeometry = GpuPoolAllocator<GlyphGeometryStorage>(*pDevice, desc.maxImplicitGeometries);
+    bSolidColorBrush = GpuPoolAllocator<SolidColorBrushStorage>(*pDevice, desc.maxBrushes);
 
     dtSurface = pDevice->CreateDescriptorTable({ 10000, 10, 10000 });
 
@@ -67,7 +67,7 @@ void SurfaceImpl::Create(const SurfaceDesc& desc)
         SamplerAddressMode::Repeat,  SamplerAddressMode::Repeat,  SamplerAddressMode::Repeat,
         1.0f, false });
     samplerSdf = pDevice->CreateSampler({
-        Filter::Linear, Filter::Linear, Filter::Linear,
+        Filter::Linear, Filter::Linear, Filter::Nearest,
         SamplerAddressMode::ClampToEdge,  SamplerAddressMode::ClampToEdge,  SamplerAddressMode::ClampToEdge,
         1.0f, false });
 
@@ -98,9 +98,9 @@ void SurfaceImpl::Destroy()
 
     pDevice->Destroy(dtSurface);
 
-    pDevice->Destroy(bSolidColorBrush.mv);
-    pDevice->Destroy(bGlyphGeometry.mv);
-    pDevice->Destroy(bImplicitGeometry.mv);
-    pDevice->Destroy(bLayouts.mv);
-    pDevice->Destroy(bDrawCommands.mv);
+    bSolidColorBrush.reset();
+    bGlyphGeometry.reset();
+    bImplicitGeometry.reset();
+    bLayouts.reset();
+    bDrawCommands.reset();
 }

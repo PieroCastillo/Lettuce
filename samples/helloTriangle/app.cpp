@@ -5,7 +5,9 @@
 #include <expected>
 #include <thread>
 #include <chrono>
+#include <iterator>
 #include <print>
+#include <format>
 #include <fstream>
 #include <filesystem>
 #include <source_location>
@@ -25,6 +27,8 @@ Swapchain swapchain;
 DescriptorTable descriptorTable;
 Pipeline rgbPipeline;
 CommandAllocator cmdAlloc;
+QueryHeap query;
+Lettuce::Utils::FrameTimer timer;
 
 void initLettuce()
 {
@@ -39,11 +43,17 @@ void initLettuce()
         .queueType = QueueType::Graphics,
     };
     cmdAlloc = device.CreateCommandAllocator(cmdAllocDesc);
+
+    QueryHeapDesc queryDesc = {
+        .bindPoint = PipelineBindPoint::Graphics,
+        .maxQueryCount = 1,
+    };
+    query = device.CreateQueryHeap(queryDesc);
 }
 
 void createRenderingObjects()
 {
-    auto shaders = Lettuce::Utils::AssetLoader::LoadSpirv(&device, "samples/helloTriangle/helloTriangle.spv");
+    auto shaders = Lettuce::Utils::AssetLoader::LoadSpirv(&device, "shaders/helloTriangle/helloTriangle.spv");
 
     DescriptorTableDesc descriptorTableDesc = { 4, 4, 4 };
     descriptorTable = device.CreateDescriptorTable(descriptorTableDesc);
@@ -65,8 +75,11 @@ void createRenderingObjects()
 
 void mainLoop()
 {
+    timer.Start();
+    auto accTime = 0.0f;
     while (!glfwWindowShouldClose(window))
     {
+        timer.Tick();
         glfwGetFramebufferSize(window, (int*)&width, (int*)&height);
 
         if (width == 0 || height == 0)
@@ -93,10 +106,11 @@ void mainLoop()
             .colorAttachments = std::span(colorAttachment),
             .presentAttachmentIdx = 0,
         };
+        cmd.ResetQueryHeap(query);
         cmd.BeginRendering(renderPassDesc);
         cmd.BindDescriptorTable(descriptorTable, PipelineBindPoint::Graphics);
         cmd.BindPipeline(rgbPipeline);
-        cmd.Draw(3, 1);
+        cmd.Draw(3, 1, QueryRecord{ query, 0 });
         cmd.EndRendering();
 
         std::array<std::span<CommandBuffer>, 1> cmds = { std::span(&cmd, 1) };
@@ -110,6 +124,25 @@ void mainLoop()
         device.DisplayFrame(swapchain);
         device.WaitFor(QueueType::Graphics);
 
+        auto opStats = device.GetResult(query, PipelineType::PrimitiveShading, 0);
+        accTime += timer.GetDeltaTime();
+
+        if (accTime > 1.0f) {
+            Console::printOnLastLines(
+                "Vert shader invocations: {}\n"
+                "Frag shader invocations: {}\n"
+                "Clip invocations: {}\n"
+                "Clip primitives: {}\n"
+                "Last shader dispatch: {:.3f} ms",
+                opStats.vertexShaderInvocations,
+                opStats.fragmentShaderInvocations,
+                opStats.clippingInvocations,
+                opStats.clippingPrimitives,
+                opStats.ellapsedTime * 1e-6
+            );
+            accTime = 0.0f;
+        }
+
         glfwPollEvents();
     }
 }
@@ -120,6 +153,7 @@ void cleanupLettuce()
     device.Destroy(rgbPipeline);
     device.Destroy(descriptorTable);
 
+    device.Destroy(query);
     device.Destroy(cmdAlloc);
     device.Destroy(swapchain);
     device.Destroy();
@@ -143,7 +177,7 @@ int main()
     std::setvbuf(stdout, nullptr, _IONBF, 0);
     initWindow();
     initLettuce();
-    std::println("thread count per thread group: {}", device.QueryPreferredThreadCount());
+    Console::println("thread count per thread group: {}", device.QueryPreferredThreadCount());
     createRenderingObjects();
     mainLoop();
     cleanupLettuce();

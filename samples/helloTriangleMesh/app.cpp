@@ -50,7 +50,7 @@ void initLettuce()
 
 void createRenderingObjects()
 {
-    auto shader = Lettuce::Utils::AssetLoader::LoadSpirv(device.get(), "samples/helloTriangleMesh/helloTriangleMesh.spv");
+    auto shader = Lettuce::Utils::AssetLoader::LoadSpirv(device.get(), "shaders/helloTriangleMesh/helloTriangleMesh.spv");
 
     DescriptorTableDesc descriptorTableDesc = { 4,4,4 };
     descriptorTable = device->CreateDescriptorTable(descriptorTableDesc);
@@ -125,13 +125,16 @@ void mainLoop()
         device->DisplayFrame(swapchain);
         device->WaitFor(QueueType::Graphics);
 
-        auto opStats = device->GetResult(query, PipelineBindPoint::Graphics, 0);
+        auto opStats = device->GetResult(query, PipelineType::Mesh, 0);
         accTime += timer.GetDeltaTime();
 
         if (accTime > 1.0f) {
-            std::println("mesh shader invocations: {}", opStats.meshShaderInvocations);
-            std::println("frag shader invocations: {}", opStats.fragmentShaderInvocations);
-            std::println("last mesh shader dispatch took {:05.3f} ms", opStats.ellapsedTime * 1e-6); // ns to ms
+            Console::printOnLastLines("mesh shader invocations: {}\n"
+                "frag shader invocations: {}\n"
+                "last mesh shader dispatch took {:05.3f} ms",
+                opStats.meshShaderInvocations,
+                opStats.fragmentShaderInvocations,
+                opStats.ellapsedTime * 1e-6); // ns to ms
             accTime = 0;
         }
         glfwPollEvents();

@@ -85,7 +85,7 @@ void CommandBuffer::BeginRendering(const RenderPassDesc& desc)
             .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
             .srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
             .srcAccessMask = 0,
-            .dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+            .dstStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
             .dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
             .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
             .newLayout = VK_IMAGE_LAYOUT_GENERAL,
@@ -131,9 +131,9 @@ void CommandBuffer::EndRendering()
     {
         VkImageMemoryBarrier2 imgBar = {
             .sType = VK_STRUCTURE_TYPE_IMAGE_MEMORY_BARRIER_2,
-            .srcStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+            .srcStageMask = VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
             .srcAccessMask = VK_ACCESS_2_MEMORY_WRITE_BIT,
-            .dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
+            .dstStageMask = VK_PIPELINE_STAGE_2_NONE,
             .dstAccessMask = VK_ACCESS_2_NONE,
             .oldLayout = VK_IMAGE_LAYOUT_GENERAL,
             .newLayout = VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
@@ -243,10 +243,43 @@ void CommandBuffer::DrawMesh(uint32_t x, uint32_t y, uint32_t z, std::optional<Q
 
 void CommandBuffer::ExecuteIndirect(const ExecuteIndirectDesc& desc)
 {
-    auto& set = impl.device->indirectSets.get(desc.indirectSet);
+    auto& set = impl.device->IndirectCommandLists.get(desc.IndirectCommandList);
     auto cmd = (VkCommandBuffer)impl.handle;
-    auto buffer = set.indirectSetBuffer;
+    auto buffer = set.IndirectCommandListBuffer;
     auto offset = std::max<uint32_t>(0, desc.offset);
+    auto& query = desc.query;
+
+    VkQueryPool queryPool;
+    VkPipelineStageFlags2 srcStage;
+    VkPipelineStageFlags2 dstStage;
+
+    if (query.has_value())
+    {
+        auto& queryData = impl.device->queryHeaps.get(query.value().query);
+        switch (set.type)
+        {
+        case IndirectType::Draw:
+            queryPool = queryData.primitiveQuery;
+            srcStage = VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT;
+            dstStage = VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT;
+            break;
+        case IndirectType::DrawMesh:
+            queryPool = queryData.meshQuery;
+            srcStage = VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT;
+            dstStage = VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT;
+            break;
+        case IndirectType::Dispatch:
+            queryPool = queryData.compQuery;
+            srcStage = VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT;
+            dstStage = VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT;
+            break;
+        default:
+            break;
+        }
+
+        vkCmdWriteTimestamp2(cmd, srcStage, queryData.timeQuery, query.value().index * 2);
+        vkCmdBeginQuery(cmd, queryPool, query.value().index * 2, 0);
+    }
 
     switch (set.type)
     {
@@ -261,6 +294,14 @@ void CommandBuffer::ExecuteIndirect(const ExecuteIndirectDesc& desc)
         break;
     default:
         break;
+    }
+
+    if (query.has_value())
+    {
+        auto& queryData = impl.device->queryHeaps.get(query.value().query);
+
+        vkCmdEndQuery(cmd, queryPool, query.value().index);
+        vkCmdWriteTimestamp2(cmd, dstStage, queryData.timeQuery, (query.value().index * 2) + 1);
     }
 }
 
@@ -313,9 +354,9 @@ void CommandBuffer::Barrier(std::span<const BarrierDesc> barriers)
     vkCmdPipelineBarrier2((VkCommandBuffer)impl.handle, &depInfo);
 }
 
-void CommandBuffer::ResetCount(IndirectSet indirectSet)
+void CommandBuffer::ResetCount(IndirectCommandList IndirectCommandList)
 {
-    vkCmdFillBuffer((VkCommandBuffer)impl.handle, impl.device->indirectSets.get(indirectSet).indirectSetBuffer, 0, sizeof(uint32_t), 0);
+    vkCmdFillBuffer((VkCommandBuffer)impl.handle, impl.device->IndirectCommandLists.get(IndirectCommandList).IndirectCommandListBuffer, 0, sizeof(uint32_t), 0);
 }
 
 void CommandBuffer::ResetQueryHeap(QueryHeap query)

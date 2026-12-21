@@ -30,24 +30,6 @@
 using namespace Lettuce::Utils;
 using namespace Lettuce::Rendering;
 
-auto AssetLoader::LoadSpirv(Device* pDevice, std::string_view path) -> ShaderBinary
-{
-    auto shadersFile = std::ifstream(std::string(path), std::ios::ate | std::ios::binary);
-    if (!shadersFile) throw std::runtime_error(std::string(path) + " does not exist");
-
-    auto fileSize = (uint32_t)shadersFile.tellg();
-    std::vector<uint32_t> shadersBuffer;
-    shadersBuffer.resize(fileSize / sizeof(uint32_t));
-
-    shadersFile.seekg(0);
-    shadersFile.read((char*)shadersBuffer.data(), fileSize);
-
-    ShaderBinaryDesc desc = {
-        .bytecode = shadersBuffer,
-    };
-    return pDevice->CreateShader(desc);
-}
-
 auto AssetLoader::LoadKtx2Texture(Device* pDevice, CommandAllocator commandAllocator, std::string_view path, uint32_t levelCount, bool highQuality) -> TextureView
 {
     // Lettuce Target is Desktop Platform & Modern Devices
@@ -106,14 +88,19 @@ auto AssetLoader::LoadKtx2Texture(Device* pDevice, CommandAllocator commandAlloc
 
     DebugPrint("[ASSET LOADER]", "image size: {} KB", imageSize / (1024));
     DebugPrint("[ASSET LOADER]", "image format: {}", kTexture->vkFormat);
+    DebugPrint("[ASSET LOADER]", "KTX: layers={}, faces={}, levels={}, cubemap={}",
+        kTexture->numLayers, kTexture->numFaces,
+        kTexture->numLevels, kTexture->isCubemap);
 
     // may cause UB if it's not correct
     Format format = Core::FromVkFormat((VkFormat)(kTexture->vkFormat));
 
     // create long resource
-    // TODO: impl kTexture->numLevels / mipLevels
+    const uint32_t layerCount = kTexture->numLayers;
+    const uint32_t faceCount = kTexture->numFaces;
+    const uint32_t totalLayers = layerCount * faceCount;
     TextureViewDesc texDesc = {
-        texWidth, texHeight, kTexture->baseDepth, format, texMipLevels, kTexture->numLayers, kTexture->isCubemap,
+        texWidth, texHeight, kTexture->baseDepth, format, texMipLevels, totalLayers, kTexture->isCubemap,
     };
     auto tex = pDevice->CreateTextureView(texDesc);
 
@@ -122,18 +109,29 @@ auto AssetLoader::LoadKtx2Texture(Device* pDevice, CommandAllocator commandAlloc
     // create copies for the first mipmap, next blit levels
     for (uint32_t level = 0; level < kTexture->numLevels; ++level)
     {
-        uint64_t mipOffset;
-        ktxTexture2_GetImageOffset(kTexture, level, 0, 0, &mipOffset);
+        for (uint32_t layer = 0; layer < kTexture->numLayers; ++layer)
+        {
+            for (uint32_t face = 0; face < kTexture->numFaces; ++face)
+            {
+                ktx_size_t imageOffset = 0;
 
-        MemoryToTextureCopy copy = {
-            .srcMemory = stagingBuff,
-            .dstTexture = tex,
-            .srcOffset = (uint32_t)mipOffset,
-            .mipmapLevel = level,
-            .layerBaseLevel = 0,
-            .layerCount = kTexture->numLayers,
-        };
-        cmd.MemoryCopy(copy);
+                const auto result = ktxTexture2_GetImageOffset(kTexture, level, layer, face, &imageOffset);
+
+                if (result != KTX_SUCCESS)
+                    continue;
+
+                MemoryToTextureCopy copy = {
+                    .srcMemory = stagingBuff,
+                    .dstTexture = tex,
+                    .srcOffset = static_cast<uint32_t>(imageOffset),
+                    .mipmapLevel = level,
+                    .layerBaseLevel = layer * kTexture->numFaces + face,
+                    .layerCount = 1,
+                };
+
+                cmd.MemoryCopy(copy);
+            }
+        }
     }
 
     std::array<std::span<CommandBuffer>, 1> cmdArr = { std::span(&cmd, 1) };
@@ -163,7 +161,14 @@ auto AssetLoader::LoadGtlfAsGeometry(Device* pDevice, std::string_view pathStr) 
 
     auto parser = fastgltf::Parser();
     auto gltfData = fastgltf::GltfDataBuffer::FromPath(path);
-    auto asset = parser.loadGltf(gltfData.get(), path.parent_path(), fastgltf::Options::None);
+    auto options = fastgltf::Options::LoadExternalBuffers;// | fastgltf::Options::LoadExternalImages;
+    auto asset = parser.loadGltf(gltfData.get(), path.parent_path(), options);
+
+    if (asset.error() != fastgltf::Error::None)
+    {
+        std::println("fastgltf Error: {}", fastgltf::getErrorName(asset.error()));
+        throw LettuceException(LettuceResult::NotReady);
+    }
 
     std::vector<float3> tempPosStream;
     std::vector<float3> tempNorStream;
@@ -189,34 +194,34 @@ auto AssetLoader::LoadGtlfAsGeometry(Device* pDevice, std::string_view pathStr) 
         for (auto& prim : mesh.primitives)
         {
             // get attributes and accesors
-            auto* posIt = prim.findAttribute("POSITION");
-            auto* norIt = prim.findAttribute("NORMAL");
-            auto* tanIt = prim.findAttribute("TANGENT");
-            auto* uvsIt = prim.findAttribute("TEXCOORD_0");
+            auto posIt = prim.findAttribute("POSITION");
+            auto norIt = prim.findAttribute("NORMAL");
+            auto tanIt = prim.findAttribute("TANGENT");
+            auto uvsIt = prim.findAttribute("TEXCOORD_0");
 
             auto& posAcc = asset->accessors[posIt->accessorIndex];
-            auto& norAcc = asset->accessors[norIt->accessorIndex];
-            auto& tanAcc = asset->accessors[tanIt->accessorIndex];
-            auto& uvsAcc = asset->accessors[uvsIt->accessorIndex];
+            auto* norAcc = (norIt != prim.attributes.end()) ? &asset->accessors[norIt->accessorIndex] : nullptr;
+            auto* tanAcc = (tanIt != prim.attributes.end()) ? &asset->accessors[tanIt->accessorIndex] : nullptr;;
+            auto* uvsAcc = (uvsIt != prim.attributes.end()) ? &asset->accessors[uvsIt->accessorIndex] : nullptr;;
             auto& idxAcc = asset->accessors[prim.indicesAccessor.value()];
 
             const auto posCount = posAcc.count;
-            const auto norCount = norIt != prim.attributes.end() ? norAcc.count : 0;
-            const auto tanCount = tanIt != prim.attributes.end() ? tanAcc.count : 0;
-            const auto uvsCount = uvsIt != prim.attributes.end() ? uvsAcc.count : 0;
+            const auto norCount = norAcc ? norAcc->count : 0;
+            const auto tanCount = tanAcc ? tanAcc->count : 0;
+            const auto uvsCount = uvsAcc ? uvsAcc->count : 0;
             const auto idxCount = idxAcc.count;
 
             // get sizes, resize vectors at sources and do copies
-            tempPosStream.resize(posAcc.count);
-            tempNorStream.resize(norAcc.count);
-            tempTanStream.resize(tanAcc.count);
-            tempUvsStream.resize(uvsAcc.count);
-            tempIdxStream.resize(idxAcc.count);
+            tempPosStream.resize(posCount);
+            tempNorStream.resize(norCount);
+            tempTanStream.resize(tanCount);
+            tempUvsStream.resize(uvsCount);
+            tempIdxStream.resize(idxCount);
 
             fastgltf::copyFromAccessor<float3>(asset.get(), posAcc, tempPosStream.data());
-            if (norCount > 0) fastgltf::copyFromAccessor<float3>(asset.get(), norAcc, tempNorStream.data());
-            if (tanCount > 0) fastgltf::copyFromAccessor<float4>(asset.get(), tanAcc, tempTanStream.data());
-            if (uvsCount > 0) fastgltf::copyFromAccessor<float2>(asset.get(), uvsAcc, tempUvsStream.data());
+            if (norCount > 0) fastgltf::copyFromAccessor<float3>(asset.get(), *norAcc, tempNorStream.data());
+            if (tanCount > 0) fastgltf::copyFromAccessor<float4>(asset.get(), *tanAcc, tempTanStream.data());
+            if (uvsCount > 0) fastgltf::copyFromAccessor<float2>(asset.get(), *uvsAcc, tempUvsStream.data());
             fastgltf::copyFromAccessor<uint32_t>(asset.get(), idxAcc, tempIdxStream.data());
 
             auto maxMeshlets = meshopt_buildMeshletsBound(idxAcc.count, maxVertices, maxTriangles);
@@ -332,7 +337,8 @@ auto AssetLoader::LoadGtlfAsGeometry(Device* pDevice, std::string_view pathStr) 
 
         auto inst = InstanceStorage{
             .localTransform = transform,
-            .meshIdx = (uint32_t)(node.meshIndex.value_or(std::numeric_limits<size_t>::max())),
+            .invLocalTransform = glm::inverse(transform),
+            .meshIdx = (uint32_t)(node.meshIndex.value_or(std::numeric_limits<uint64_t>::max())),
         };
         source.instances.push_back(inst);
     }

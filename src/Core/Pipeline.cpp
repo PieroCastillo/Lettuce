@@ -1,6 +1,7 @@
 // standard headers
-#include <memory>
 #include <array>
+#include <memory>
+#include <memory_resource>
 #include <print>
 
 // external headers
@@ -33,7 +34,7 @@ auto Device::CreatePipeline(const PrimitiveShadingPipelineDesc& desc) -> Pipelin
         .polygonMode = VK_POLYGON_MODE_FILL,
         .cullMode = VK_CULL_MODE_NONE,
         .frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE,
-        //.lineWidth // dynamic;
+        .lineWidth = 1.0f,
     };
     VkPipelineMultisampleStateCreateInfo multisampleState =
     {
@@ -58,12 +59,14 @@ auto Device::CreatePipeline(const PrimitiveShadingPipelineDesc& desc) -> Pipelin
         depthStencilState.maxDepthBounds = 1.0f;
     }
 
-    VkPipelineColorBlendAttachmentState colorBlendAttachment = {
-        .blendEnable = VK_FALSE,
-        .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT,
-    };
+    std::array<std::byte, 1024> memory;
+    std::pmr::monotonic_buffer_resource memPool(memory.data(), memory.size());
+    std::pmr::vector<VkPipelineColorBlendAttachmentState> colorBlendAttachments(&memPool);
 
-    std::vector<VkPipelineColorBlendAttachmentState> colorBlendAttachments(desc.colorAttachmentFormats.size(), colorBlendAttachment);
+    for (auto target : desc.colorAttachmentFormats)
+    {
+        colorBlendAttachments.push_back({ .blendEnable = VK_FALSE, .colorWriteMask = GetComponents(target) });
+    }
 
     // blending disabled, pipeline writes "directly" to the attachments
     VkPipelineColorBlendStateCreateInfo colorBlendState =
@@ -74,11 +77,10 @@ auto Device::CreatePipeline(const PrimitiveShadingPipelineDesc& desc) -> Pipelin
         .pAttachments = colorBlendAttachments.data(),
     };
 
-    std::array<VkDynamicState, 5> dynamicStates =
+    std::array<VkDynamicState, 4> dynamicStates =
     {
         VK_DYNAMIC_STATE_VIEWPORT,
         VK_DYNAMIC_STATE_SCISSOR,
-        VK_DYNAMIC_STATE_LINE_WIDTH,
         VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT,
         VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT,
     };
@@ -172,9 +174,9 @@ auto Device::CreatePipeline(const MeshShadingPipelineDesc& desc) -> Pipeline
         .depthClampEnable = VK_FALSE,
         .rasterizerDiscardEnable = VK_FALSE,
         .polygonMode = VK_POLYGON_MODE_FILL,
-        .cullMode = VK_CULL_MODE_BACK_BIT,
+        .cullMode = VK_CULL_MODE_NONE,
         .frontFace = VK_FRONT_FACE_COUNTER_CLOCKWISE,
-        //.lineWidth // dynamic;
+        .lineWidth = 1.0f,
     };
     VkPipelineMultisampleStateCreateInfo multisampleState =
     {
@@ -199,12 +201,14 @@ auto Device::CreatePipeline(const MeshShadingPipelineDesc& desc) -> Pipeline
         depthStencilState.maxDepthBounds = 1.0f;
     }
 
-    VkPipelineColorBlendAttachmentState colorBlendAttachment = {
-        .blendEnable = VK_FALSE,
-        .colorWriteMask = VK_COLOR_COMPONENT_R_BIT | VK_COLOR_COMPONENT_G_BIT | VK_COLOR_COMPONENT_B_BIT | VK_COLOR_COMPONENT_A_BIT,
-    };
+    std::array<std::byte, 1024> memory;
+    std::pmr::monotonic_buffer_resource memPool(memory.data(), memory.size());
+    std::pmr::vector<VkPipelineColorBlendAttachmentState> colorBlendAttachments(&memPool);
 
-    std::vector<VkPipelineColorBlendAttachmentState> colorBlendAttachments(desc.colorAttachmentFormats.size(), colorBlendAttachment);
+    for (auto target : desc.colorAttachmentFormats)
+    {
+        colorBlendAttachments.push_back({ .blendEnable = VK_FALSE, .colorWriteMask = GetComponents(target) });
+    }
 
     // blending disabled, pipeline writes "directly" to the attachments
     VkPipelineColorBlendStateCreateInfo colorBlendState =
@@ -215,11 +219,10 @@ auto Device::CreatePipeline(const MeshShadingPipelineDesc& desc) -> Pipeline
         .pAttachments = colorBlendAttachments.data(),
     };
 
-    std::array<VkDynamicState, 5> dynamicStates =
+    std::array<VkDynamicState, 4> dynamicStates =
     {
         VK_DYNAMIC_STATE_VIEWPORT,
         VK_DYNAMIC_STATE_SCISSOR,
-        VK_DYNAMIC_STATE_LINE_WIDTH,
         VK_DYNAMIC_STATE_COLOR_BLEND_ENABLE_EXT,
         VK_DYNAMIC_STATE_COLOR_BLEND_EQUATION_EXT,
     };
@@ -244,7 +247,7 @@ auto Device::CreatePipeline(const MeshShadingPipelineDesc& desc) -> Pipeline
 
     VkPipelineRenderingCreateInfo renderingCI = {
         .sType = VK_STRUCTURE_TYPE_PIPELINE_RENDERING_CREATE_INFO,
-        .pNext = desc.fragmentShadingRate ? &fragmentShadingRate : nullptr,
+        //.pNext = desc.fragmentShadingRate ? &fragmentShadingRate : nullptr,
         .viewMask = 0, // multiview disabled
         .colorAttachmentCount = (uint32_t)tmp.size(),
         .pColorAttachmentFormats = tmp.data(),

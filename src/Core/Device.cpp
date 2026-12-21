@@ -100,7 +100,7 @@ void Device::WaitFor(WaitToken token)
         .pValues = &tokenInfo.value,
     };
 
-    handleResult(vkWaitSemaphores(impl->m_device, &waitInfo, (std::numeric_limits<uint64_t>::max)()));
+    handleResult(vkWaitSemaphores(impl->m_device, &waitInfo, (std::numeric_limits<uint64_t>::max)()), this);
     impl->waitTokens.release(token);
 }
 

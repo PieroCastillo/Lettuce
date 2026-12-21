@@ -15,8 +15,7 @@
 
 // library headers
 #include <volk.h>
-
-#define NOMINMAX
+#include <vk_mem_alloc.h>
 
 #ifdef __INTELLISENSE__
 #define WIN32_
@@ -92,8 +91,8 @@ using VkIndirectExecutionSetEXT = VkHandle<VkIndirectExecutionSetEXT_T>::type;
 using VmaAllocation = VkHandle<VmaAllocation_T>::type;
 using VmaAllocator = VkHandle<VmaAllocator_T>::type;
 
-using VkDeviceSize = std::uint64_t;
-using VkFlags = std::uint32_t;
+using VkDeviceSize = uint64_t;
+using VkFlags = uint32_t;
 using VkShaderStageFlags = VkFlags;
 using VkImageUsageFlags = VkFlags;
 
@@ -155,65 +154,30 @@ namespace Lettuce::Core
     template <typename First, typename... Rest>
     bool haveSameSize(const First& first, const Rest&... rest)
     {
-        size_t size = first.size();
+        uint64_t size = first.size();
         return ((rest.size() == size) && ...);
     }
 
-    class NotImplemented : public std::logic_error  {
+    class NotImplemented : public std::logic_error {
     public:
         explicit NotImplemented(std::string msg) : std::logic_error(msg) {}
     };
 
+    class Device;
+
     class LettuceException : public std::runtime_error {
     public:
-        explicit LettuceException(LettuceResult r)
-            : std::runtime_error(resultToString(r)), result(r) { printStacktrace(); }
-
-        explicit LettuceException(VkResult r)
-            : std::runtime_error(resultToString(r)), vkResult(r) { printStacktrace(); }
+        explicit LettuceException(LettuceResult r);
+        explicit LettuceException(VkResult r, Device* device);
+        explicit LettuceException(VkResult r);
 
         LettuceResult result;
         VkResult vkResult;
 
     private:
-        void printStacktrace() const
-        {
-            std::println("[Lettuce Exception]");
-            std::println(std::cerr, "Error: {}", what());
-            std::println(std::cerr, "Stack trace:\n{}", std::stacktrace::current());
-        }
-        static std::string resultToString(LettuceResult r) {
-            switch (r) {
-            case LettuceResult::Success: return "Success";
-            case LettuceResult::OutOfDeviceMemory: return "Out of Device Memory";
-            case LettuceResult::OutOfHostMemory: return "Out of Host Memory";
-            case LettuceResult::OutOfBounds: return "Out of Bounds";
-            case LettuceResult::AllocationFailed: return "Allocation Failed";
-            case LettuceResult::DoubleFree: return "Double Free Detected";
-            case LettuceResult::InvalidDevice: return "Invalid Device";
-            case LettuceResult::InvalidOperation: return "Invalid Operation";
-            case LettuceResult::InvalidShaderEntryPoint: return "Invalid Shader Entry Point";
-            case LettuceResult::InitializationFailed: return "Initialization Failed";
-            case LettuceResult::RequiredMemoryNotFound: return "Required Memory Not Found";
-            case LettuceResult::ShaderReflectionFailed: return "Shader Reflection Failed";
-            case LettuceResult::ShaderCompilationFailed: return "Shader Compilation Failed";
-            case LettuceResult::ShaderParametersMismatch: return "Shader Parameters Mismatch";
-            case LettuceResult::TypeMismatch: return "Type Mismatch";
-            case LettuceResult::NotReady: return "Not Ready";
-            case LettuceResult::NotFound: return "Not Found";
-            case LettuceResult::Unknown: return "Unknown Error";
-            }
-        }
-
-        static std::string resultToString(VkResult r) {
-            switch (r) {
-                // VK_ERROR_OUT_OF_DEVICE_MEMORY
-            case -2: return "Out of Device Memory";
-                // VK_ERROR_OUT_OF_HOST_MEMORY
-            case -1: return "Out of Host Memory";
-            default: return "Unknown error";
-            }
-        }
+        void printStacktrace() const;
+        static std::string resultToString(LettuceResult r);
+        static std::string resultToString(VkResult r);
     };
 
     /// @brief throws an LettuceException if vkResult is not VK_SUCCESS
@@ -225,6 +189,15 @@ namespace Lettuce::Core
         if (vkResult != 0) [[unlikely]]
         {
             throw LettuceException(vkResult);
+        }
+    }
+
+    inline void handleResult(VkResult vkResult, Device* pDevice)
+    {
+        // VK_SUCCESS
+        if (vkResult != 0) [[unlikely]]
+        {
+            throw LettuceException(vkResult, pDevice);
         }
     }
 

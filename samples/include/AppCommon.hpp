@@ -4,12 +4,14 @@ Created by @PieroCastillo on 2026-09-03
 #ifndef SAMPLES_APP_COMMON_HPP
 #define SAMPLES_APP_COMMON_HPP
 
+#include <print>
+#include <iostream>
 #include "Lettuce/Lettuce.hpp"
 #include "GLFW/glfw3.h"
+#include "Console.hpp"
 
 #if defined(WIN32_) || defined(_WIN32) || defined(WIN32)
 #define GLFW_EXPOSE_NATIVE_WIN32
-#define WIN32_LEAN_AND_MEAN
 #include <windows.h>
 #undef CreateFont
 #elifdef __linux__
@@ -35,14 +37,19 @@ auto GetSwapchainDesc(GLFWwindow* window) -> Lettuce::Core::SwapchainDesc
 
 void InitGlfw()
 {
+    glfwSetErrorCallback([](int error, const char* description) noexcept {
+        std::println(stderr, "GLFW Error ({}): {}", error, description ? description : "No Description");
+    });
 #ifdef __linux__
+    unsetenv("GSETTINGS_SCHEMA_DIR");
+    unsetenv("GTK_PATH");
+    setenv("XDG_DATA_DIRS", "/usr/local/share/:/usr/share/", 1);
     glfwInitHint(GLFW_PLATFORM, GLFW_PLATFORM_WAYLAND);
-    glfwInitHint(GLFW_WAYLAND_LIBDECOR, GLFW_WAYLAND_DISABLE_LIBDECOR);
+    glfwInitHint(GLFW_WAYLAND_LIBDECOR, GLFW_WAYLAND_PREFER_LIBDECOR);
 #endif
     glfwInit();
     glfwWindowHint(GLFW_DECORATED, GLFW_TRUE);
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
 }
-
 #endif // SAMPLES_APP_COMMON_HPP

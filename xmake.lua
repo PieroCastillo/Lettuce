@@ -32,19 +32,21 @@ end
 add_requires("vulkansdk")
 add_requires("vulkan-memory-allocator")
 add_requires("volk")
-add_requires("glfw", { system = false })
 add_requires("glm")
-add_requires("fastgltf")
+add_requires("fastgltf >=1.0.1")
 add_requires("imgui")
 add_requires("ktx", { configs={ vulkan=true, ktx2=true, decoder=true}})
 add_requires("meshoptimizer")
-add_requires("freetype", { system = false })
-add_requires("harfbuzz", { system = false })
+add_requires("freetype", { system = use_system })
 add_requires("tetgen")
 add_requires("libigl")
 
-if is_plat("linux") then
-    add_requires("glfw", { system = false, configs = {wayland = true, x11 = false}})
+if is_plat("windows") then
+    add_requires("glfw", { system = false })
+    add_requires("harfbuzz ~13.1.1", { system = false })
+elseif is_plat("linux") then
+    add_requires("harfbuzz", { system = true })
+    add_requires("glfw", { system = true, configs = {wayland = true, x11 = false}})
 end
 
 local v = ("0.0.1.0"):split("%.")
@@ -53,16 +55,18 @@ add_defines("VARIANT_VERSION=" .. (v[1] or 0),
             "MINOR_VERSION="   .. (v[3] or 0),
             "PATCH_VERSION="   .. (v[4] or 0))
 
-if is_os("windows") then
+if is_plat("windows") then
     add_links("user32", "gdi32", "kernel32")
-    add_defines("VK_USE_PLATFORM_WIN32_KHR", "_WIN32")
-else
+    add_defines("VK_USE_PLATFORM_WIN32_KHR", "_WIN32", "NOMINMAX", "NOGDI", "WIN32_LEAN_AND_MEAN", { public=true })
+elseif is_plat("linux") then
     add_syslinks("stdc++exp")
-    add_defines("VK_USE_PLATFORM_WAYLAND_KHR")
+    add_defines("VK_USE_PLATFORM_WAYLAND_KHR", {public=true})
 end
 
 target("Lettuce")
     set_kind("shared")
+    add_defines("VK_NO_PROTOTYPES", {public = true})
+    add_defines("VMA_STATIC_VULKAN_FUNCTIONS=0", "VMA_DYNAMIC_VULKAN_FUNCTIONS=0")
     add_includedirs("include/", "external/include")
     add_headerfiles("include/Lettuce/**.hpp")
     add_files("src/**.cpp")
@@ -75,6 +79,8 @@ target("Lettuce")
 
 local samples = {
     "asyncRecord",
+    "deferredPlusDemo",
+    "deferredSpheres",
     "fem",
     "helloTriangle",
     "helloTriangleMesh",
@@ -92,7 +98,7 @@ for _, name in ipairs(samples) do
         add_deps("Lettuce")
         add_includedirs("include", "samples/include", "external/include")
         add_files("samples/" .. name .. "/app.cpp")
-        add_packages("volk", "glfw", "glm", "imgui", "fastgltf", "slang", "meshoptimizer", "freetype", "harfbuzz", "tetgen", "libigl")
+        add_packages("glfw", "glm", "imgui", "fastgltf", "slang", "meshoptimizer", "freetype", "harfbuzz", "tetgen", "libigl")
         local slangFiles = os.files("samples/" .. name .. "/**.slang")
         if #slangFiles > 0 then
             add_files(slangFiles, {rule = "slang"})
@@ -100,7 +106,6 @@ for _, name in ipairs(samples) do
 end
 
 local apps = {
-    "Editor",
 }
 
 for _, name in ipairs(apps) do 

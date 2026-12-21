@@ -26,7 +26,7 @@ namespace Lettuce::Core
     struct ShaderBinaryTag {};
     struct PipelineTag {};
     struct DescriptorTableTag {};
-    struct IndirectSetTag {};
+    struct IndirectCommandListTag {};
     struct SwapchainTag {};
     struct CommandAllocatorTag {};
     struct QueryHeapTag{};
@@ -38,7 +38,7 @@ namespace Lettuce::Core
     using ShaderBinary = Handle<ShaderBinaryTag>;
     using Pipeline = Handle<PipelineTag>;
     using DescriptorTable = Handle<DescriptorTableTag>;
-    using IndirectSet = Handle<IndirectSetTag>;
+    using IndirectCommandList = Handle<IndirectCommandListTag>;
     using Swapchain = Handle<SwapchainTag>;
     using CommandAllocator = Handle<CommandAllocatorTag>;
     using QueryHeap = Handle<QueryHeapTag>;
@@ -50,6 +50,7 @@ namespace Lettuce::Core
     enum class SamplerAddressMode : uint8_t { Repeat, ClampToEdge, ClampToBorder, MirroredRepeat };
     enum class CompareOp : uint8_t { Never, Less, Equal, LessOrEqual, Greater, NotEqual, GreaterOrEqual, Always };
     enum class PipelineBindPoint : uint8_t { Graphics, Compute, RayTracing, Count };
+    enum class PipelineType : uint8_t { PrimitiveShading, Mesh, Compute, RayTracing };
     enum class PipelineAccess : uint8_t { Read, Write };
     enum class PipelineStage : uint8_t {
         None,
@@ -193,7 +194,7 @@ namespace Lettuce::Core
         uint32_t storageImageDescriptorCount;
     };
 
-    struct IndirectSetDesc
+    struct IndirectCommandListDesc
     {
         IndirectType type;
         uint32_t maxCount;
@@ -234,6 +235,7 @@ namespace Lettuce::Core
     struct DeviceDesc
     {
         bool preferDedicated;
+        bool requestValidationLayers;
     };
 
     struct CommandAllocatorDesc
@@ -328,12 +330,19 @@ namespace Lettuce::Core
         std::span<const PushAllocationBinding> allocations;
         DescriptorTable descriptorTable;
     };
+    
+    struct QueryRecord
+    {
+        QueryHeap query;
+        uint32_t index;
+    };
 
     struct ExecuteIndirectDesc
     {
-        IndirectSet indirectSet;
+        IndirectCommandList IndirectCommandList;
         uint32_t offset;
         uint32_t maxDrawCount;
+        std::optional<QueryRecord> query = std::nullopt;
     };
 
     struct SparseMemoryBind
@@ -353,11 +362,6 @@ namespace Lettuce::Core
         uint32_t srcOffset;
     };
 
-    struct QueryRecord
-    {
-        QueryHeap query;
-        uint32_t index;
-    };
 
     struct QueryResults
     {
@@ -366,6 +370,8 @@ namespace Lettuce::Core
         uint64_t vertexShaderInvocations;
         uint64_t taskShaderInvocations;
         uint64_t meshShaderInvocations;
+        uint64_t clippingInvocations;
+        uint64_t clippingPrimitives;
         uint64_t fragmentShaderInvocations;
     };
 
@@ -435,10 +441,10 @@ namespace Lettuce::Core
         void PushResourceDescriptors(const PushResourceDescriptorsDesc&);
 
         // Indirect Set
-        auto CreateIndirectSet(const IndirectSetDesc&) -> IndirectSet;
-        void Destroy(IndirectSet);
+        auto CreateIndirectCommandList(const IndirectCommandListDesc&) -> IndirectCommandList;
+        void Destroy(IndirectCommandList);
 
-        auto GetIndirectSetView(IndirectSet) -> MemoryView;
+        auto GetIndirectCommandListView(IndirectCommandList) -> MemoryView;
 
         // Swapchain
         auto CreateSwapchain(const SwapchainDesc&) -> Swapchain;
@@ -464,7 +470,7 @@ namespace Lettuce::Core
         auto CreateQueryHeap(const QueryHeapDesc&) -> QueryHeap;
         void Destroy(QueryHeap);
 
-        auto GetResult(QueryHeap, PipelineBindPoint, uint32_t index) -> QueryResults;
+        auto GetResult(QueryHeap, PipelineType, uint32_t index) -> QueryResults;
 
         // sparse resources
         [[nodiscard]] auto SparseBindAsync(QueueType, MemoryView, std::span<const SparseMemoryBind>) -> WaitToken;
@@ -507,7 +513,7 @@ namespace Lettuce::Core
         void Barrier(std::span<const BarrierDesc> barriers);
         void Barrier(std::initializer_list<BarrierDesc> barriers) { Barrier(std::span(barriers.begin(), barriers.end())); }
 
-        void ResetCount(IndirectSet);
+        void ResetCount(IndirectCommandList);
         void ResetQueryHeap(QueryHeap);
 
         [[nodiscard]] auto GetImplementation() noexcept -> CommandBufferImpl* { return &impl; }

@@ -1,8 +1,11 @@
 module LettuceRendering;
 
-__include "../shaderShared/types.part.slang";
-__include "../shaderShared/materials.part.slang";
+__include "../shaderShared/std.part.slang";
+__include "../shaderShared/std.shapes.part.slang";
+__include "../shaderShared/std.shapes.gen.part.slang";
+__include "../shaderShared/std.procedural.part.slang";
 
+const static uint computeNumThreadsX = 32;
 const static uint maxTriangles = 126;
 const static uint maxIndices = maxTriangles * 3;
 
@@ -10,79 +13,98 @@ Texture2D<float4> sampledTextures[];
 SamplerState samplers[];
 RWTexture2D<float4> storageTextures[];
 
-struct VSOutput
-{
-    float4 position : SV_Position;
-    float3 color : COLOR0;
-    nointerpolation uint32_t instanceID;
-    float3 baryCoord;
-};
-
-struct PSOutput
-{
-    float4 colorOutput : SV_Target0;
-    uint32_t pickOutput : SV_Target1;
-};
-
 struct PushConstants
 {
     uint64_t sceneViewDataAddr;
     uint64_t indirectCommandsAddr;
     uint64_t positionsBufferAddr;
-    uint64_t uvsBufferAddr;
+    uint64_t normalsBufferAddr;
     uint64_t indexBufferAddr;
     uint64_t clusterStorageAddr;
     uint64_t meshStorageAddr;
     uint64_t instanceStorageAddr;
 };
 
-Ptr<T> loadAddr<T>(uint64_t addr, uint32_t offset = 0)
-{
-    return reinterpret<Ptr<T>>(addr + (offset * sizeof(T)));
-}
-
 [[vk::push_constant]]
 PushConstants pc;
 
+[require(compute, spirv_1_6)]
+[numthreads(computeNumThreadsX, 1, 1)]
+void buildCommandsMain(uint3 gid: SV_DispatchThreadID,
+                       uint3 lid: SV_GroupThreadID,
+                       uint3 groupId: SV_GroupID)
+{
+    var idx = gid.x;
+
+    // thread check
+    var sceneViewData = std.loadAddr<std.SceneViewData>(pc.sceneViewDataAddr)[0];
+    if (idx >= sceneViewData.instanceCount)
+    {
+        return;
+    }
+
+    // in
+    var instance = std.loadAddr<std.InstanceStorage>(pc.instanceStorageAddr)[idx];
+    var mesh = std.loadAddr<std.MeshStorage>(pc.meshStorageAddr)[instance.meshIdx];
+    var cluster = std.loadAddr<std.ClusterStorage>(pc.clusterStorageAddr, mesh.clusterOffset)[0];
+    // out
+    var drawCmdStorage = std.loadAddr<std.IndirectCommandStorage>(pc.indirectCommandsAddr);
+
+    if (idx == 0)
+    {
+        drawCmdStorage.count = 0;
+    }
+    GroupMemoryBarrierWithGroupSync();
+
+    std.VkDrawIndirectCommand drawCmd;
+    drawCmd.vertexCount = maxIndices; // full pulling
+    drawCmd.instanceCount = mesh.clusterCount;
+    drawCmd.firstVertex = 0;
+    drawCmd.firstInstance = mesh.clusterOffset;
+
+    // write output
+    uint cmdIdx;
+    InterlockedAdd(drawCmdStorage.count, 1, cmdIdx);
+    drawCmdStorage.commands[cmdIdx] = drawCmd;
+}
+
 [shader("vertex")]
-VSOutput vertMain(uint vertexID: SV_VulkanVertexID, uint instanceID: SV_DrawIndex, uint gClusterIdx: SV_VulkanInstanceID)
+std.DeferredVSOutput vertMain(uint vertexID: SV_VulkanVertexID, uint instanceID: SV_DrawIndex, uint gClusterIdx: SV_VulkanInstanceID)
 {
     // in
-    var sceneViewData = loadAddr<SceneViewData>(pc.sceneViewDataAddr)[0];
-    var instance = loadAddr<InstanceStorage>(pc.instanceStorageAddr)[instanceID];
-    var cluster = loadAddr<ClusterStorage>(pc.clusterStorageAddr)[gClusterIdx];
+    var sceneViewData = std.loadAddr<std.SceneViewData>(pc.sceneViewDataAddr)[0];
+    var instance = std.loadAddr<std.InstanceStorage>(pc.instanceStorageAddr)[instanceID];
+    var cluster = std.loadAddr<std.ClusterStorage>(pc.clusterStorageAddr)[gClusterIdx];
 
     // out
-    VSOutput output;
+    std.DeferredVSOutput output = {};
 
     if (vertexID >= cluster.triangleCount)
     {
         output.position = float4(0, 0, 0, 1);
-        output.color = float3(0, 0, 0);
         return output;
     }
 
-    var index = loadAddr<uint8_t>(pc.indexBufferAddr, cluster.trianglesBaseOffset)[vertexID];
-    var position = loadAddr<float3>(pc.positionsBufferAddr, cluster.positionsBaseOffset)[index];
+    var index = std.loadAddr<uint8_t>(pc.indexBufferAddr, cluster.trianglesBaseOffset)[vertexID];
+    var position = std.loadAddr<float3>(pc.positionsBufferAddr, cluster.positionsBaseOffset)[index];
+    var normal = std.loadAddr<float3>(pc.normalsBufferAddr, cluster.normalsBaseOffset)[index];
 
     var worldPos = mul(instance.localTransform, float4(position, 1.0));
-
+    var normalMatrix = transpose((float3x3)instance.invLocalTransform);
+    var worldNormal = normalize(mul(normalMatrix, normal));
+    // var worldTangent = normalize(mul((float3x3)instance.transform, localTangent));
     output.position = mul(sceneViewData.viewProj, float4(worldPos.xyz, 1.0));
-    output.color = float3(1);
-    output.instanceID = instanceID;
-    var vertexIdxMod = vertexID % 3;
-    output.baryCoord = float3(vertexIdxMod == 0 ? 1 : 0, vertexIdxMod == 1 ? 1 : 0, vertexIdxMod == 2 ? 1 : 0);
+    output.uv = float2(0.0, 0.0);                          // uv;
+    output.worldNormal = worldNormal;
+    output.worldTangent = float4(1.0, 0.0, 0.0, 1.0);      // float4(worldTangent, 1.0);
+    output.materialID = 0;                                 // instance.materialIdx;
+    output.pickID = instanceID + 1;                        // reserve zero for background
 
     return output;
 }
 
-[require(fragment, spirv_1_6)]
 [shader("fragment")]
-PSOutput fragMain(VSOutput input)
+std.DeferredPSOutput fragMain(std.DeferredVSOutput input)
 {
-    PSOutput output;
-    output.colorOutput = float4(input.color, 1);
-    output.pickOutput = input.instanceID + 1;
-
-    return output;
+    return std.deferredFragBase(input);
 }

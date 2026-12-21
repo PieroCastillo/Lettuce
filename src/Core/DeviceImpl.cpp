@@ -12,51 +12,42 @@
 
 using namespace Lettuce::Core;
 
-auto exists(const std::vector<std::string>& list, const char* key) -> bool
-{
-    return std::find_if(list.begin(), list.end(),
-        [&](const std::string& s) {
-            return s == key;   // comparación por contenido
-        }) != list.end();
-}
-
-#define COLOR_RESET   "\033[0m"
-#define COLOR_YELLOW  "\033[1;33m"
-#define COLOR_RED     "\033[1;31m"
-#define COLOR_WHITE   "\033[0;37m"
 
 // Debug Callback :D (smile face because I don't like this syntax :p)
-static VKAPI_ATTR VkBool32 VKAPI_CALL debugCallback(
+static VKAPI_ATTR VkBool32 VKAPI_CALL deviceImpl_debugCallback(
     VkDebugUtilsMessageSeverityFlagBitsEXT      messageSeverity,
     VkDebugUtilsMessageTypeFlagsEXT             messageTypes,
     const VkDebugUtilsMessengerCallbackDataEXT* pCallbackData,
     void* pUserData)
 {
+    constexpr std::string_view COLOR_RESET = "\033[0m";
+    constexpr std::string_view COLOR_YELLOW = "\033[1;33m";
+    constexpr std::string_view COLOR_RED = "\033[1;31m";
+    constexpr std::string_view COLOR_WHITE = "\033[0;37m";
+
     // Warning
-    if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT) {
-        std::cout << COLOR_YELLOW << "[WARNING] " << COLOR_WHITE
-            << pCallbackData->pMessage << COLOR_RESET << std::endl;
+    if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT)
+    {
+        std::println("{}[WARNING] {}{}{}", COLOR_YELLOW, COLOR_WHITE, pCallbackData->pMessage, COLOR_RESET);
     }
     // Error
-    else if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT) {
-        std::cout << COLOR_RED << "[ERROR] " << COLOR_WHITE
-            << pCallbackData->pMessage << COLOR_RESET << std::endl;
+    else if (messageSeverity & VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT)
+    {
+        std::println("{}[ERROR] {}{}{}", COLOR_RED, COLOR_WHITE, pCallbackData->pMessage, COLOR_RESET);
     }
-    // // Info or verbose messages
-    // else {
-    //     std::cout << COLOR_WHITE << pCallbackData->pMessage << COLOR_RESET << std::endl;
-    // }
 
     return VK_FALSE;
 }
 
 void DeviceImpl::Create(const DeviceDesc& createInfo)
 {
-    setupInstance();
+    featureMap = std::make_unique<FeatureMapVk>();
+    setupInstance(createInfo);
     selectGPU(createInfo);
     setupFeaturesExtensions();
     setupDevice();
     setupAllocators();
+    featureMap.reset();
 }
 
 void DeviceImpl::Release()
@@ -68,12 +59,13 @@ void DeviceImpl::Release()
     vkDestroySemaphore(m_device, computeSemaphore, nullptr);
     vkDestroySemaphore(m_device, transferSemaphore, nullptr);
     vkDestroyDevice(m_device, nullptr);
-    vkDestroyDebugUtilsMessengerEXT(m_instance, m_messenger, nullptr);
+    if (m_messenger != VK_NULL_HANDLE)
+        vkDestroyDebugUtilsMessengerEXT(m_instance, m_messenger, nullptr);
     vkDestroyInstance(m_instance, nullptr);
     volkFinalize();
 }
 
-void DeviceImpl::setupInstance()
+void DeviceImpl::setupInstance(const DeviceDesc& createInfo)
 {
     VkResult res;
     try
@@ -83,7 +75,7 @@ void DeviceImpl::setupInstance()
     catch (...)
     {
         std::cerr << "Volk initialization failed: " << res << std::endl;
-        return;
+        throw LettuceException(LettuceResult::InitializationFailed);
     }
 
     // create info about app & engine
@@ -103,7 +95,6 @@ void DeviceImpl::setupInstance()
 #elifdef __linux__
         VK_KHR_WAYLAND_SURFACE_EXTENSION_NAME,
 #endif
-        VK_EXT_DEBUG_UTILS_EXTENSION_NAME,
     };
 
     std::array<const char*, 1> layers = {
@@ -116,22 +107,32 @@ void DeviceImpl::setupInstance()
         .messageSeverity = VK_DEBUG_UTILS_MESSAGE_SEVERITY_WARNING_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_SEVERITY_ERROR_BIT_EXT,
         // performance and validation messages are priority
         .messageType = VK_DEBUG_UTILS_MESSAGE_TYPE_VALIDATION_BIT_EXT | VK_DEBUG_UTILS_MESSAGE_TYPE_PERFORMANCE_BIT_EXT,
-        .pfnUserCallback = &debugCallback,
+        .pfnUserCallback = &deviceImpl_debugCallback,
     };
 
     VkInstanceCreateInfo instanceCI = {
         .sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
-        .pNext = &messengerCI,
         .pApplicationInfo = &appInfo,
-        .enabledLayerCount = (uint32_t)layers.size(), // Add required layers here
-        .ppEnabledLayerNames = layers.data(),
-        .enabledExtensionCount = (uint32_t)instanceExtensions.size(), // Add required extensions here
-        .ppEnabledExtensionNames = instanceExtensions.data(),
     };
+
+    if (createInfo.requestValidationLayers)
+    {
+        instanceExtensions.push_back(VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
+        instanceCI.pNext = &messengerCI;
+        instanceCI.enabledLayerCount = (uint32_t)layers.size();
+        instanceCI.ppEnabledLayerNames = layers.data();
+    }
+
+    // add extensions here due to possible vector reallocation
+    // causing dangling pointer (te perdono por todo ASAN)
+    instanceCI.enabledExtensionCount = (uint32_t)instanceExtensions.size();
+    instanceCI.ppEnabledExtensionNames = instanceExtensions.data();
+
     handleResult(vkCreateInstance(&instanceCI, nullptr, &m_instance));
     volkLoadInstanceOnly(m_instance);
 
-    handleResult(vkCreateDebugUtilsMessengerEXT(m_instance, &messengerCI, nullptr, &m_messenger));
+    if (createInfo.requestValidationLayers)
+        handleResult(vkCreateDebugUtilsMessengerEXT(m_instance, &messengerCI, nullptr, &m_messenger));
 }
 
 void DeviceImpl::selectGPU(const DeviceDesc& createInfo)
@@ -141,8 +142,23 @@ void DeviceImpl::selectGPU(const DeviceDesc& createInfo)
     std::vector<VkPhysicalDevice> gpus(gpuCount);
     vkEnumeratePhysicalDevices(m_instance, &gpuCount, gpus.data());
 
-    // TODO: impl selection by properties
-    m_physicalDevice = gpus[0];
+    VkPhysicalDeviceProperties2 props2 = {};
+    for (auto gpu : gpus)
+    {
+        props2 = {
+            .sType = VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2,
+        };
+        vkGetPhysicalDeviceProperties2(gpu, &props2);
+
+        m_physicalDevice = gpu;
+
+        if (props2.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU & !createInfo.preferDedicated)
+            break;
+
+        if (props2.properties.deviceType == VK_PHYSICAL_DEVICE_TYPE_DISCRETE_GPU & createInfo.preferDedicated)
+            break;
+    }
+    std::println("Selected GPU name: {}", props2.properties.deviceName);
 }
 
 void DeviceImpl::setupFeaturesExtensions()
@@ -158,82 +174,7 @@ void DeviceImpl::setupFeaturesExtensions()
     }
 
     // required features/extensions
-    gpuFeatures11.variablePointersStorageBuffer = VK_TRUE;
-    gpuFeatures11.variablePointers = VK_TRUE;
-    gpuFeatures11.shaderDrawParameters = VK_TRUE;
-
-    gpuFeatures12.samplerMirrorClampToEdge = VK_TRUE;
-    gpuFeatures12.drawIndirectCount = VK_TRUE;
-    gpuFeatures12.storageBuffer8BitAccess = VK_TRUE;
-    gpuFeatures12.uniformAndStorageBuffer8BitAccess = VK_TRUE;
-    gpuFeatures12.storagePushConstant8 = VK_FALSE;
-    gpuFeatures12.shaderBufferInt64Atomics = VK_TRUE;
-    gpuFeatures12.shaderSharedInt64Atomics = VK_TRUE;
-    gpuFeatures12.shaderFloat16 = VK_FALSE;
-    gpuFeatures12.shaderInt8 = VK_TRUE;
-    gpuFeatures12.descriptorIndexing = VK_TRUE;
-    gpuFeatures12.shaderInputAttachmentArrayDynamicIndexing = VK_TRUE;
-    gpuFeatures12.shaderUniformTexelBufferArrayDynamicIndexing = VK_TRUE;
-    gpuFeatures12.shaderStorageTexelBufferArrayDynamicIndexing = VK_TRUE;
-    gpuFeatures12.shaderUniformBufferArrayNonUniformIndexing = VK_TRUE;
-    gpuFeatures12.shaderSampledImageArrayNonUniformIndexing = VK_TRUE;
-    gpuFeatures12.shaderStorageBufferArrayNonUniformIndexing = VK_TRUE;
-    gpuFeatures12.shaderStorageImageArrayNonUniformIndexing = VK_TRUE;
-    gpuFeatures12.shaderInputAttachmentArrayNonUniformIndexing = VK_TRUE;
-    gpuFeatures12.shaderUniformTexelBufferArrayNonUniformIndexing = VK_TRUE;
-    gpuFeatures12.shaderStorageTexelBufferArrayNonUniformIndexing = VK_TRUE;
-    gpuFeatures12.descriptorBindingUniformBufferUpdateAfterBind = VK_TRUE;
-    gpuFeatures12.descriptorBindingSampledImageUpdateAfterBind = VK_TRUE;
-    gpuFeatures12.descriptorBindingStorageImageUpdateAfterBind = VK_TRUE;
-    gpuFeatures12.descriptorBindingStorageBufferUpdateAfterBind = VK_TRUE;
-    gpuFeatures12.descriptorBindingUniformTexelBufferUpdateAfterBind = VK_TRUE;
-    gpuFeatures12.descriptorBindingStorageTexelBufferUpdateAfterBind = VK_TRUE;
-    gpuFeatures12.descriptorBindingUpdateUnusedWhilePending = VK_TRUE;
-    gpuFeatures12.descriptorBindingPartiallyBound = VK_TRUE;
-    gpuFeatures12.descriptorBindingVariableDescriptorCount = VK_TRUE;
-    gpuFeatures12.runtimeDescriptorArray = VK_TRUE;
-    gpuFeatures12.samplerFilterMinmax = VK_TRUE;
-    gpuFeatures12.scalarBlockLayout = VK_TRUE;
-    gpuFeatures12.uniformBufferStandardLayout = VK_TRUE;
-    gpuFeatures12.timelineSemaphore = VK_TRUE;
-    gpuFeatures12.bufferDeviceAddress = VK_TRUE;
-    gpuFeatures12.vulkanMemoryModel = VK_TRUE;
-    gpuFeatures12.vulkanMemoryModelDeviceScope = VK_TRUE;
-    gpuFeatures12.vulkanMemoryModelAvailabilityVisibilityChains = VK_FALSE;
-    gpuFeatures12.pNext = &gpuFeatures11;
-
-    gpuFeatures13.inlineUniformBlock = VK_TRUE;
-    gpuFeatures13.descriptorBindingInlineUniformBlockUpdateAfterBind = VK_TRUE;
-    gpuFeatures13.shaderDemoteToHelperInvocation = VK_TRUE;
-    gpuFeatures13.shaderTerminateInvocation = VK_TRUE;
-    gpuFeatures13.synchronization2 = VK_TRUE;
-    gpuFeatures13.dynamicRendering = VK_TRUE;
-    gpuFeatures13.shaderIntegerDotProduct = VK_TRUE;
-    gpuFeatures13.maintenance4 = VK_TRUE;
-    gpuFeatures13.pNext = &gpuFeatures12;
-
-    descriptorBufferFeature.descriptorBuffer = VK_TRUE;
-    descriptorBufferFeature.descriptorBufferCaptureReplay = VK_FALSE;
-    descriptorBufferFeature.descriptorBufferImageLayoutIgnored = VK_FALSE;
-    descriptorBufferFeature.descriptorBufferPushDescriptors = VK_TRUE;
-    descriptorBufferFeature.pNext = &gpuFeatures13;
-
-    dynamicRenderingUnusedAttachmentsFeature.dynamicRenderingUnusedAttachments = VK_TRUE;
-    dynamicRenderingUnusedAttachmentsFeature.pNext = &descriptorBufferFeature;
-
-    fragmentShaderBarycentricsFeature.fragmentShaderBarycentric = VK_TRUE;
-    fragmentShaderBarycentricsFeature.pNext = &dynamicRenderingUnusedAttachmentsFeature;
-
-    extendedDynamicState3Feature.extendedDynamicState3ColorBlendEnable = VK_TRUE;
-    extendedDynamicState3Feature.extendedDynamicState3ColorBlendEquation = VK_TRUE;
-    extendedDynamicState3Feature.pNext = &fragmentShaderBarycentricsFeature;
-
-    shaderAtomicFloatFeature.shaderBufferFloat32Atomics = VK_TRUE;
-    shaderAtomicFloatFeature.shaderSharedFloat32AtomicAdd = VK_TRUE;
-    shaderAtomicFloatFeature.shaderSharedFloat32Atomics = VK_TRUE;
-    shaderAtomicFloatFeature.pNext = &extendedDynamicState3Feature;
-
-    next = &shaderAtomicFloatFeature;
+    next = &featureMap->deviceFault;
 
     requestedExtensionsNames.push_back(VK_KHR_SWAPCHAIN_EXTENSION_NAME);
     requestedExtensionsNames.push_back(VK_GOOGLE_HLSL_FUNCTIONALITY1_EXTENSION_NAME);
@@ -248,15 +189,15 @@ void DeviceImpl::setupFeaturesExtensions()
     requestedExtensionsNames.push_back(VK_EXT_LOAD_STORE_OP_NONE_EXTENSION_NAME);
     requestedExtensionsNames.push_back(VK_EXT_MEMORY_BUDGET_EXTENSION_NAME);
     requestedExtensionsNames.push_back(VK_EXT_SHADER_ATOMIC_FLOAT_EXTENSION_NAME);
+    requestedExtensionsNames.push_back(VK_KHR_DEVICE_FAULT_EXTENSION_NAME);
 
     // recommended features/extensions
     if (exists(availableExtensionsNames, VK_EXT_DEVICE_GENERATED_COMMANDS_EXTENSION_NAME))
     {
         features.DeviceGeneratedCommands = true;
 
-        deviceGeneratedCommandsFeature.deviceGeneratedCommands = VK_TRUE;
-        deviceGeneratedCommandsFeature.pNext = next;
-        next = &deviceGeneratedCommandsFeature;
+        featureMap->deviceGeneratedCommands.deviceGeneratedCommands = VK_TRUE;
+        appendFeature(featureMap->deviceGeneratedCommands);
 
         requestedExtensionsNames.push_back(VK_EXT_DEVICE_GENERATED_COMMANDS_EXTENSION_NAME);
     }
@@ -265,9 +206,8 @@ void DeviceImpl::setupFeaturesExtensions()
     {
         features.GraphicsPipelineLibrary = true;
 
-        graphicsPipelineLibraryFeature.graphicsPipelineLibrary = VK_TRUE;
-        graphicsPipelineLibraryFeature.pNext = next;
-        next = &graphicsPipelineLibraryFeature;
+        featureMap->graphicsPipelineLibrary.graphicsPipelineLibrary = VK_TRUE;
+        appendFeature(featureMap->graphicsPipelineLibrary);
 
         requestedExtensionsNames.push_back(VK_EXT_GRAPHICS_PIPELINE_LIBRARY_EXTENSION_NAME);
     }
@@ -276,9 +216,8 @@ void DeviceImpl::setupFeaturesExtensions()
     {
         features.DynamicRenderingLocalRead = true;
 
-        dynamicRenderingLocalReadFeature.dynamicRenderingLocalRead = VK_TRUE;
-        dynamicRenderingLocalReadFeature.pNext = next;
-        next = &dynamicRenderingLocalReadFeature;
+        featureMap->dynamicRenderingLocalRead.dynamicRenderingLocalRead = VK_TRUE;
+        appendFeature(featureMap->dynamicRenderingLocalRead);
 
         requestedExtensionsNames.push_back(VK_KHR_DYNAMIC_RENDERING_LOCAL_READ_EXTENSION_NAME);
     }
@@ -287,9 +226,9 @@ void DeviceImpl::setupFeaturesExtensions()
     {
         features.Maintenance5 = true;
 
-        maintenance5Feature.maintenance5 = VK_TRUE;
-        maintenance5Feature.pNext = next;
-        next = &maintenance5Feature;
+        featureMap->maintenance5.maintenance5 = VK_TRUE;
+        featureMap->maintenance5.pNext = next;
+        next = &featureMap->maintenance5;
 
         requestedExtensionsNames.push_back(VK_KHR_MAINTENANCE_5_EXTENSION_NAME);
     }
@@ -299,18 +238,24 @@ void DeviceImpl::setupFeaturesExtensions()
     {
         features.NeuralShading = true;
 
-        cooperativeMatrixFeature.cooperativeMatrix = VK_TRUE;
-        cooperativeMatrixFeature.pNext = next;
-        next = &cooperativeMatrixFeature;
+        featureMap->cooperativeMatrix.cooperativeMatrix = VK_TRUE;
+        appendFeature(featureMap->cooperativeMatrix);
 
         requestedExtensionsNames.push_back(VK_KHR_COOPERATIVE_MATRIX_EXTENSION_NAME);
 
-        computeShaderDerivativesFeature.computeDerivativeGroupLinear = VK_TRUE;
-        computeShaderDerivativesFeature.computeDerivativeGroupQuads = VK_TRUE;
-        computeShaderDerivativesFeature.pNext = next;
-        next = &computeShaderDerivativesFeature;
+        featureMap->computeShaderDerivatives.computeDerivativeGroupLinear = VK_TRUE;
+        featureMap->computeShaderDerivatives.computeDerivativeGroupQuads = VK_TRUE;
+        appendFeature(featureMap->computeShaderDerivatives);
 
         requestedExtensionsNames.push_back(VK_KHR_COMPUTE_SHADER_DERIVATIVES_EXTENSION_NAME);
+    }
+
+    if (exists(availableExtensionsNames, VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME))
+    {
+        featureMap->unifiedLayouts.unifiedImageLayouts = VK_TRUE;
+        appendFeature(featureMap->unifiedLayouts);
+
+        requestedExtensionsNames.push_back(VK_KHR_UNIFIED_IMAGE_LAYOUTS_EXTENSION_NAME);
     }
 
     if (exists(availableExtensionsNames, VK_KHR_DEFERRED_HOST_OPERATIONS_EXTENSION_NAME))
@@ -323,9 +268,9 @@ void DeviceImpl::setupFeaturesExtensions()
     {
         features.FragmentShadingRate = true;
 
-        fragmentShadingRateFeature.pipelineFragmentShadingRate = VK_TRUE;
-        fragmentShadingRateFeature.pNext = next;
-        next = &fragmentShadingRateFeature;
+        featureMap->fragmentShadingRate.pipelineFragmentShadingRate = VK_TRUE;
+        appendFeature(featureMap->fragmentShadingRate);
+
         requestedExtensionsNames.push_back(VK_KHR_FRAGMENT_SHADING_RATE_EXTENSION_NAME);
     }
 
@@ -333,17 +278,19 @@ void DeviceImpl::setupFeaturesExtensions()
     {
         features.MeshShading = true;
 
-        meshShaderFeature.taskShader = VK_TRUE;
-        meshShaderFeature.meshShader = VK_TRUE;
+        featureMap->meshShader.taskShader = VK_TRUE;
+        featureMap->meshShader.meshShader = VK_TRUE;
         // TODO: amd does not support this feature :p
-        meshShaderFeature.meshShaderQueries = VK_TRUE;
-        meshShaderFeature.pNext = next;
-        next = &meshShaderFeature;
+        featureMap->meshShader.meshShaderQueries = VK_TRUE;
+        appendFeature(featureMap->meshShader);
+        
         requestedExtensionsNames.push_back(VK_EXT_MESH_SHADER_EXTENSION_NAME);
     }
 
+    /*
     // raytracing extensions
-    if (exists(availableExtensionsNames, VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) &&
+    if (exists(availableExtensionsNames, VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME)&&
+        exists(availableExtensionsNames, VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME) &&
         exists(availableExtensionsNames, VK_KHR_RAY_QUERY_EXTENSION_NAME) &&
         exists(availableExtensionsNames, VK_KHR_RAY_TRACING_MAINTENANCE_1_EXTENSION_NAME) &&
         exists(availableExtensionsNames, VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME) &&
@@ -351,28 +298,35 @@ void DeviceImpl::setupFeaturesExtensions()
     {
         features.RayTracing = true;
 
-        rayTracingPipelineFeature.rayTracingPipeline = VK_TRUE;
-        rayTracingPipelineFeature.rayTracingPipelineTraceRaysIndirect = VK_TRUE;
-        rayTracingPipelineFeature.rayTraversalPrimitiveCulling = VK_TRUE;
-        rayTracingPipelineFeature.pNext = next;
-        next = &rayTracingPipelineFeature;
+        accelerationStructure.accelerationStructure = VK_TRUE;
+        // accelerationStructure.accelerationStructureIndirectBuild = VK_TRUE; // linux RTX A400 does not support this feature
+        // accelerationStructure.descriptorBindingAccelerationStructureUpdateAfterBind = VK_TRUE;
+        accelerationStructure.pNext = next;
+        next = &accelerationStructure;
+        requestedExtensionsNames.push_back(VK_KHR_ACCELERATION_STRUCTURE_EXTENSION_NAME);
+
+        rayTracingPipeline.rayTracingPipeline = VK_TRUE;
+        rayTracingPipeline.rayTracingPipelineTraceRaysIndirect = VK_TRUE;
+        rayTracingPipeline.rayTraversalPrimitiveCulling = VK_TRUE;
+        rayTracingPipeline.pNext = next;
+        next = &rayTracingPipeline;
         requestedExtensionsNames.push_back(VK_KHR_RAY_TRACING_PIPELINE_EXTENSION_NAME);
 
-        rayQueryFeature.rayQuery = VK_TRUE;
-        rayQueryFeature.pNext = next;
-        next = &rayQueryFeature;
+        rayQuery.rayQuery = VK_TRUE;
+        rayQuery.pNext = next;
+        next = &rayQuery;
         requestedExtensionsNames.push_back(VK_KHR_RAY_QUERY_EXTENSION_NAME);
 
-        rayTracingMaintenance1Feature.rayTracingMaintenance1 = VK_TRUE;
-        rayTracingMaintenance1Feature.rayTracingPipelineTraceRaysIndirect2 = VK_TRUE;
-        rayTracingMaintenance1Feature.pNext = next;
-        next = &rayTracingMaintenance1Feature;
+        rayTracingMaintenance1.rayTracingMaintenance1 = VK_TRUE;
+        rayTracingMaintenance1.rayTracingPipelineTraceRaysIndirect2 = VK_TRUE;
+        rayTracingMaintenance1.pNext = next;
+        next = &rayTracingMaintenance1;
         requestedExtensionsNames.push_back(VK_KHR_RAY_TRACING_MAINTENANCE_1_EXTENSION_NAME);
 
-        opacityMicromapFeature.micromap = VK_TRUE;
-        opacityMicromapFeature.micromapHostCommands = VK_TRUE;
-        opacityMicromapFeature.pNext = next;
-        next = &opacityMicromapFeature;
+        opacityMicromap.micromap = VK_TRUE;
+        opacityMicromap.micromapHostCommands = VK_FALSE;
+        opacityMicromap.pNext = next;
+        next = &opacityMicromap;
         requestedExtensionsNames.push_back(VK_EXT_OPACITY_MICROMAP_EXTENSION_NAME);
 
         rayTracingPositionFetch.rayTracingPositionFetch = VK_TRUE;
@@ -389,25 +343,25 @@ void DeviceImpl::setupFeaturesExtensions()
     {
         features.RayTracingNV = true;
 
-        rayTracingInvocationReorderFeature.rayTracingInvocationReorder = VK_TRUE;
-        rayTracingInvocationReorderFeature.pNext = next;
-        next = &rayTracingInvocationReorderFeature;
+        rayTracingInvocationReorder.rayTracingInvocationReorder = VK_TRUE;
+        rayTracingInvocationReorder.pNext = next;
+        next = &rayTracingInvocationReorder;
         requestedExtensionsNames.push_back(VK_NV_RAY_TRACING_INVOCATION_REORDER_EXTENSION_NAME);
 
-        rayTracingLinearSweptSpheresFeature.linearSweptSpheres = VK_TRUE;
-        rayTracingLinearSweptSpheresFeature.spheres = VK_TRUE;
-        rayTracingLinearSweptSpheresFeature.pNext = next;
-        next = &rayTracingLinearSweptSpheresFeature;
+        rayTracingLinearSweptSpheres.linearSweptSpheres = VK_TRUE;
+        rayTracingLinearSweptSpheres.spheres = VK_TRUE;
+        rayTracingLinearSweptSpheres.pNext = next;
+        next = &rayTracingLinearSweptSpheres;
         requestedExtensionsNames.push_back(VK_NV_RAY_TRACING_LINEAR_SWEPT_SPHERES_EXTENSION_NAME);
 
-        clusterAccelerationStructureFeature.clusterAccelerationStructure = VK_TRUE;
-        clusterAccelerationStructureFeature.pNext = next;
-        next = &clusterAccelerationStructureFeature;
+        clusterAccelerationStructure.clusterAccelerationStructure = VK_TRUE;
+        clusterAccelerationStructure.pNext = next;
+        next = &clusterAccelerationStructure;
         requestedExtensionsNames.push_back(VK_NV_CLUSTER_ACCELERATION_STRUCTURE_EXTENSION_NAME);
 
-        partitionedAccelerationStructureFeature.partitionedAccelerationStructure = VK_TRUE;
-        partitionedAccelerationStructureFeature.pNext = next;
-        next = &partitionedAccelerationStructureFeature;
+        partitionedAccelerationStructure.partitionedAccelerationStructure = VK_TRUE;
+        partitionedAccelerationStructure.pNext = next;
+        next = &partitionedAccelerationStructure;
         requestedExtensionsNames.push_back(VK_NV_PARTITIONED_ACCELERATION_STRUCTURE_EXTENSION_NAME);
     }
 
@@ -417,20 +371,20 @@ void DeviceImpl::setupFeaturesExtensions()
     {
         features.NeuralShadingNV = true;
 
-        cooperativeVectorFeature.cooperativeVector = VK_TRUE;
-        cooperativeVectorFeature.cooperativeVectorTraining = VK_TRUE;
-        cooperativeVectorFeature.pNext = next;
-        next = &cooperativeVectorFeature;
+        cooperativeVector.cooperativeVector = VK_TRUE;
+        cooperativeVector.cooperativeVectorTraining = VK_TRUE;
+        cooperativeVector.pNext = next;
+        next = &cooperativeVector;
         requestedExtensionsNames.push_back(VK_NV_COOPERATIVE_VECTOR_EXTENSION_NAME);
 
-        cooperativeMatrix2Feature.cooperativeMatrixBlockLoads = VK_TRUE;
-        cooperativeMatrix2Feature.cooperativeMatrixConversions = VK_TRUE;
-        cooperativeMatrix2Feature.cooperativeMatrixFlexibleDimensions = VK_TRUE;
-        cooperativeMatrix2Feature.cooperativeMatrixPerElementOperations = VK_TRUE;
-        cooperativeMatrix2Feature.cooperativeMatrixTensorAddressing = VK_TRUE;
-        cooperativeMatrix2Feature.cooperativeMatrixWorkgroupScope = VK_TRUE;
-        cooperativeMatrix2Feature.pNext = next;
-        next = &cooperativeMatrix2Feature;
+        cooperativeMatrix2.cooperativeMatrixBlockLoads = VK_TRUE;
+        cooperativeMatrix2.cooperativeMatrixConversions = VK_TRUE;
+        cooperativeMatrix2.cooperativeMatrixFlexibleDimensions = VK_TRUE;
+        cooperativeMatrix2.cooperativeMatrixPerElementOperations = VK_TRUE;
+        cooperativeMatrix2.cooperativeMatrixTensorAddressing = VK_TRUE;
+        cooperativeMatrix2.cooperativeMatrixWorkgroupScope = VK_TRUE;
+        cooperativeMatrix2.pNext = next;
+        next = &cooperativeMatrix2;
         requestedExtensionsNames.push_back(VK_NV_COOPERATIVE_MATRIX_2_EXTENSION_NAME);
     }
 
@@ -447,54 +401,115 @@ void DeviceImpl::setupFeaturesExtensions()
 
 void DeviceImpl::setupDevice()
 {
-    // get queue families
+    // Get queue families
     uint32_t queueFamiliesCount = 0;
     vkGetPhysicalDeviceQueueFamilyProperties(m_physicalDevice, &queueFamiliesCount, nullptr);
+
     std::vector<VkQueueFamilyProperties> queueFamiliesVec(queueFamiliesCount);
     vkGetPhysicalDeviceQueueFamilyProperties(m_physicalDevice, &queueFamiliesCount, queueFamiliesVec.data());
 
-    VkQueueFlags graphicsFlags = VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT | VK_QUEUE_TRANSFER_BIT | VK_QUEUE_SPARSE_BINDING_BIT;
-    VkQueueFlags transferFlags = VK_QUEUE_TRANSFER_BIT | VK_QUEUE_SPARSE_BINDING_BIT;
-    VkQueueFlags computeFlags = VK_QUEUE_COMPUTE_BIT | VK_QUEUE_TRANSFER_BIT | VK_QUEUE_SPARSE_BINDING_BIT;
+    constexpr uint32_t InvalidFamily = VK_QUEUE_FAMILY_IGNORED;
 
+    uint32_t graphicsQueueFamilyIndex = InvalidFamily;
+    uint32_t computeQueueFamilyIndex = InvalidFamily;
+    uint32_t transferQueueFamilyIndex = InvalidFamily;
+
+    // Graphics: any family supporting graphics
+    for (uint32_t i = 0; i < queueFamiliesCount; ++i)
+    {
+        const auto& family = queueFamiliesVec[i];
+
+        if (family.queueCount > 0 && (family.queueFlags & VK_QUEUE_GRAPHICS_BIT))
+        {
+            graphicsQueueFamilyIndex = i;
+            break;
+        }
+    }
+
+    if (graphicsQueueFamilyIndex == InvalidFamily)
+        throw std::runtime_error("No graphics queue family available");
+
+    // Compute: prefer a family without graphics
+    for (uint32_t i = 0; i < queueFamiliesCount; ++i)
+    {
+        const auto& family = queueFamiliesVec[i];
+
+        if (family.queueCount > 0 &&
+            (family.queueFlags & VK_QUEUE_COMPUTE_BIT) &&
+            !(family.queueFlags & VK_QUEUE_GRAPHICS_BIT))
+        {
+            computeQueueFamilyIndex = i;
+            break;
+        }
+    }
+
+    // Fallback: graphics family, if it supports compute
+    if (computeQueueFamilyIndex == InvalidFamily && (queueFamiliesVec[graphicsQueueFamilyIndex].queueFlags & VK_QUEUE_COMPUTE_BIT))
+        computeQueueFamilyIndex = graphicsQueueFamilyIndex;
+
+    if (computeQueueFamilyIndex == InvalidFamily)
+        throw std::runtime_error("No compute queue family available");
+
+    // Transfer: prefer a dedicated transfer-only family
+    for (uint32_t i = 0; i < queueFamiliesCount; ++i)
+    {
+        const auto& family = queueFamiliesVec[i];
+
+        if (family.queueCount > 0 && (family.queueFlags & VK_QUEUE_TRANSFER_BIT) && !(family.queueFlags & (VK_QUEUE_GRAPHICS_BIT | VK_QUEUE_COMPUTE_BIT)))
+        {
+            transferQueueFamilyIndex = i;
+            break;
+        }
+    }
+
+    // Fallback: any transfer-capable family
+    if (transferQueueFamilyIndex == InvalidFamily)
+    {
+        for (uint32_t i = 0; i < queueFamiliesCount; ++i)
+        {
+            const auto& family = queueFamiliesVec[i];
+
+            if (family.queueCount > 0 && (family.queueFlags & VK_QUEUE_TRANSFER_BIT))
+            {
+                transferQueueFamilyIndex = i;
+                break;
+            }
+        }
+    }
+
+    // Graphics and compute queues also support transfer operations according to Vulkan's implicit queue capability rules
+    if (transferQueueFamilyIndex == InvalidFamily)
+    {
+        if (queueFamiliesVec[graphicsQueueFamilyIndex].queueFlags & VK_QUEUE_GRAPHICS_BIT)
+            transferQueueFamilyIndex = graphicsQueueFamilyIndex;
+        else
+            throw std::runtime_error("No transfer queue family available");
+    }
+
+    // Create one VkDeviceQueueCreateInfo per unique family
     std::vector<VkDeviceQueueCreateInfo> queueCIs;
 
-    // find queue family indices
-    float priority = 1.0f; // stack value, used one time before destruction
-    VkDeviceQueueCreateInfo queueCI = {
-        .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
-        .queueCount = 1,
-        .pQueuePriorities = &priority,
-    };
+    float priority = 1.0f;
 
-    uint32_t graphicsQueueFamilyIndex;
-    uint32_t computeQueueFamilyIndex;
-    uint32_t transferQueueFamilyIndex;
-    uint32_t familyIdx = 0;
-    for (const auto& queueFamily : queueFamiliesVec)
+    std::vector<uint32_t> familyIndices = { graphicsQueueFamilyIndex,computeQueueFamilyIndex,transferQueueFamilyIndex };
+    for (const auto familyIndex : familyIndices)
     {
-        if (queueFamily.queueFlags == graphicsFlags)
-        {
-            graphicsQueueFamilyIndex = familyIdx;
-        }
-        else if (queueFamily.queueFlags == computeFlags)
-        {
-            computeQueueFamilyIndex = familyIdx;
-        }
-        else if (queueFamily.queueFlags == transferFlags)
-        {
-            transferQueueFamilyIndex = familyIdx;
-        }
-        familyIdx++;
-    }
-    queueCI.queueFamilyIndex = graphicsQueueFamilyIndex;
-    queueCIs.push_back(queueCI);
-    queueCI.queueFamilyIndex = computeQueueFamilyIndex;
-    if (graphicsQueueFamilyIndex != computeQueueFamilyIndex)
-        queueCIs.push_back(queueCI);
-    queueCI.queueFamilyIndex = transferQueueFamilyIndex;
-    if (graphicsQueueFamilyIndex != transferQueueFamilyIndex)
-        queueCIs.push_back(queueCI);
+        const auto it = std::ranges::find_if(queueCIs, [familyIndex](const VkDeviceQueueCreateInfo& info)
+            {
+                return info.queueFamilyIndex == familyIndex;
+            }
+        );
+
+        if (it != queueCIs.end())
+            continue;
+
+        queueCIs.push_back({
+            .sType = VK_STRUCTURE_TYPE_DEVICE_QUEUE_CREATE_INFO,
+            .queueFamilyIndex = familyIndex,
+            .queueCount = 1,
+            .pQueuePriorities = &priority,
+            });
+    };
 
     VkPhysicalDeviceFeatures features = {
         .multiDrawIndirect = VK_TRUE,
@@ -583,6 +598,10 @@ void DeviceImpl::setupDevice()
 
 void DeviceImpl::setupAllocators()
 {
+    assert(m_instance != VK_NULL_HANDLE);
+    assert(m_physicalDevice != VK_NULL_HANDLE);
+    assert(m_device != VK_NULL_HANDLE);
+
     VmaAllocatorCreateInfo allocatorCI = {
         .flags = VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT | VMA_ALLOCATOR_CREATE_EXT_MEMORY_BUDGET_BIT,
         .physicalDevice = m_physicalDevice,
@@ -599,7 +618,7 @@ void DeviceImpl::setupAllocators()
     VkCommandPoolCreateInfo cmdPoolCI = {
         .sType = VK_STRUCTURE_TYPE_COMMAND_POOL_CREATE_INFO,
         .flags = VK_COMMAND_POOL_CREATE_TRANSIENT_BIT,
-        .queueFamilyIndex = props.transferQueueFamilyIdx,
+        .queueFamilyIndex = props.graphicsQueueFamilyIdx,
     };
     handleResult(vkCreateCommandPool(m_device, &cmdPoolCI, nullptr, &m_copyCmdAlloc));
 }
@@ -651,8 +670,8 @@ void DeviceImpl::layoutTransition(VkImage image, VkImageAspectFlags aspect, uint
         .pCommandBufferInfos = &cmdSubmit,
         .signalSemaphoreInfoCount = 0,
     };
-    handleResult(vkQueueSubmit2(m_transferQueue, 1, &submit, VK_NULL_HANDLE));
-    handleResult(vkQueueWaitIdle(m_transferQueue));
+    handleResult(vkQueueSubmit2(m_graphicsQueue, 1, &submit, VK_NULL_HANDLE));
+    handleResult(vkQueueWaitIdle(m_graphicsQueue));
 
     vkFreeCommandBuffers(m_device, m_copyCmdAlloc, 1, &cmd);
 }
@@ -665,10 +684,10 @@ void DeviceImpl::layoutTransitionCmd(VkCommandBuffer cmd, VkImage image, VkImage
         .srcAccessMask = 0,
         .dstStageMask = VK_PIPELINE_STAGE_2_ALL_COMMANDS_BIT,
         .dstAccessMask = VK_ACCESS_2_MEMORY_READ_BIT | VK_ACCESS_2_MEMORY_WRITE_BIT,
-        .oldLayout = VK_IMAGE_LAYOUT_PREINITIALIZED,
+        .oldLayout = VK_IMAGE_LAYOUT_UNDEFINED,
         .newLayout = VK_IMAGE_LAYOUT_GENERAL,
         .image = image,
-        .subresourceRange = {aspect, 0, levelCount, 0, layerCount},
+        .subresourceRange = { aspect, 0, levelCount, 0, layerCount },
     };
 
     VkDependencyInfo depInfo = {

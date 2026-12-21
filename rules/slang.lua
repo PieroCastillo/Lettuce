@@ -6,12 +6,11 @@ rule("slang")
             return
         end
 
-        local outdir = target:targetdir()
-        local relativedir = path.directory(path.relative(sourcefile, os.projectdir()))
         local filename = path.basename(sourcefile)
+        local relativedir = path.directory(sourcefile)
 
-        local shaderoutdir = path.join(outdir, relativedir)
-        local depdir = path.join(target:autogendir(), "rules", "slang", relativedir)
+        local shaderoutdir = path.join(target:targetdir(), "shaders", path.basename(relativedir))
+        local depdir = path.join(target:autogendir(), "rules", "slang", "deps")
 
         local outfile = path.join(shaderoutdir, filename .. ".spv")
         local depfile = path.join(depdir, filename .. ".d")
@@ -33,13 +32,10 @@ rule("slang")
             "-fvk-use-entrypoint-name",
             "-fvk-use-scalar-layout",
             "-fvk-use-c-layout",
-            "-capability",
-            "SPV_EXT_descriptor_indexing",
-            "-capability",
-            "SPV_KHR_non_semantic_info",
-            "-capability",
-            "SPV_KHR_vulkan_memory_model",
-
+            "-capability", "SPV_EXT_descriptor_indexing",
+            "-capability", "SPV_KHR_non_semantic_info",
+            "-capability", "SPV_KHR_vulkan_memory_model",
+            "-capability", "SPV_GOOGLE_user_type",
             "-depfile",
             depfile,
             "-o",

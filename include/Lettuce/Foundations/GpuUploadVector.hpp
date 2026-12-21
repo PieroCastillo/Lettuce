@@ -148,9 +148,9 @@ namespace Lettuce::Foundations
         }
 
         auto byteSize() const noexcept -> uint32_t { return m_capacity * sizeof(T); }
-        auto size() const noexcept -> uint32_t { return m_capacity; }
+        auto size() const noexcept -> uint32_t { return m_size; }
         auto capacity() const noexcept -> uint32_t { return m_capacity; }
-        auto empty() const noexcept -> bool { return m_capacity == 0; }
+        auto empty() const noexcept -> bool { return m_size == 0; }
 
         auto begin() noexcept -> iterator {
             assertWritable();
