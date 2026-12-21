@@ -87,8 +87,8 @@ void Device::Destroy(IndirectCommandList IndirectCommandList)
 {
     auto& info = impl->IndirectCommandLists.get(IndirectCommandList);
 
-    vkDestroyBuffer(impl->m_device, info.IndirectCommandListBuffer, 0);
-    vkFreeMemory(impl->m_device, info.IndirectCommandListMemory, 0);
+    vkDestroyBuffer(impl->m_device, info.indirectCommandListBuffer, 0);
+    vkFreeMemory(impl->m_device, info.indirectCommandListMemory, 0);
     impl->IndirectCommandLists.release(IndirectCommandList);
 }
 

@@ -144,7 +144,7 @@ void mainLoop()
         cmd.BindPipeline(rgbPipeline);
         cmd.PushAllocations(pushDesc);
         ExecuteIndirectDesc execIndirectDesc = {
-            .IndirectCommandList = IndirectCommandList,
+            .indirectCommandList = IndirectCommandList,
             .maxDrawCount = 128,
         };
         cmd.ExecuteIndirect(execIndirectDesc);
