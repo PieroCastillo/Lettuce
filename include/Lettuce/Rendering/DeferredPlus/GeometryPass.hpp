@@ -27,6 +27,7 @@ namespace Lettuce::Rendering::DeferredPlus
         // input
         GpuSpan<SceneViewData> sceneViewData;
         GpuSpan<float3> positions;
+        GpuSpan<float3> normals;
         GpuSpan<uint8_t> indices;
         GpuSpan<ClusterStorage> clusters;
         GpuSpan<MeshStorage> meshes;

@@ -18,34 +18,12 @@ struct PushConstants
     uint64_t sceneViewDataAddr;
     uint64_t indirectCommandsAddr;
     uint64_t positionsBufferAddr;
+    uint64_t normalsBufferAddr;
     uint64_t indexBufferAddr;
     uint64_t clusterStorageAddr;
     uint64_t meshStorageAddr;
     uint64_t instanceStorageAddr;
 };
-
-uint hash_u32(uint x)
-{
-    x ^= x >> 16;
-    x *= 0x7feb352d;
-    x ^= x >> 15;
-    x *= 0x846ca68b;
-    x ^= x >> 16;
-    return x;
-}
-
-float hash_to_float01(uint x)
-{
-    return (hash_u32(x) & 0x00FFFFFF) / 16777216.0;
-}
-
-float3 make_random_color(uint id)
-{
-    float r0 = hash_to_float01(id * 3u + 0u);
-    float r1 = hash_to_float01(id * 3u + 1u);
-    float r2 = hash_to_float01(id * 3u + 2u);
-    return float3(r0, r1, r2);
-}
 
 [[vk::push_constant]]
 PushConstants pc;
@@ -109,15 +87,15 @@ std.DeferredVSOutput vertMain(uint vertexID: SV_VulkanVertexID, uint instanceID:
 
     var index = std.loadAddr<uint8_t>(pc.indexBufferAddr, cluster.trianglesBaseOffset)[vertexID];
     var position = std.loadAddr<float3>(pc.positionsBufferAddr, cluster.positionsBaseOffset)[index];
+    var normal = std.loadAddr<float3>(pc.normalsBufferAddr, cluster.normalsBaseOffset)[index];
 
     var worldPos = mul(instance.localTransform, float4(position, 1.0));
-    // var normalMatrix = transpose((float3x3)instance.invTransform);
-    // var approxNormal = normalize(cross(p1 - p0,  p2 - p0));
-    // var worldNormal = normalize(mul(normalMatrix, localNormal));
+    var normalMatrix = transpose((float3x3)instance.invLocalTransform);
+    var worldNormal = normalize(mul(normalMatrix, normal));
     // var worldTangent = normalize(mul((float3x3)instance.transform, localTangent));
     output.position = mul(sceneViewData.viewProj, float4(worldPos.xyz, 1.0));
     output.uv = float2(0.0, 0.0);                          // uv;
-    output.worldNormal = normalize(float3(0.0, 1.0, 0.0)); // worldNormal;
+    output.worldNormal = worldNormal;
     output.worldTangent = float4(1.0, 0.0, 0.0, 1.0);      // float4(worldTangent, 1.0);
     output.materialID = 0;                                 // instance.materialIdx;
     output.pickID = instanceID + 1;                        // reserve zero for background

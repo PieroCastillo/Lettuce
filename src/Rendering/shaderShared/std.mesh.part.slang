@@ -37,6 +37,7 @@ struct MeshStorage
 struct InstanceStorage
 {
     float4x4 localTransform;
+    float4x4 invLocalTransform;
     uint32_t meshIdx;
 };
 };

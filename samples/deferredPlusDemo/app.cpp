@@ -242,7 +242,7 @@ void loadGPUResources()
     // lights
     *sunLightData = {
         .direction = glm::normalize(glm::vec3(-0.5f, 0.8f, 0.4f)),
-        .intensity = 50.0f,
+        .intensity = 5.0f,
         .color = { 1.0f, 0.95f, 0.85f },
         ._padding = 0.0f
     };
@@ -334,6 +334,7 @@ void mainLoop()
             .fbHeight = fbSize.height,
             .sceneViewData = GpuSpan(sceneViewData),
             .positions = scene->GetPositionsView(),
+            .normals = scene->GetNormalsView(),
             .indices = scene->GetIndicesView(),
             .clusters = scene->GetClustersView(),
             .meshes = scene->GetMeshesView(),

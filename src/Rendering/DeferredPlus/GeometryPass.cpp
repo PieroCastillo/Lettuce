@@ -1,5 +1,6 @@
 // standard headers
 #include <array>
+#include <memory_resource>
 #include <string>
 #include <stdexcept>
 
@@ -141,16 +142,18 @@ void GeometryPass::Record(CommandBuffer& cmd, const GeometryPassRecordDesc& desc
         .colorAttachments = std::span(colorAttachments),
         .depthStencilAttachment = depthAttachment,
     };
-
-    auto allocs = std::array<PushAllocationBinding, 7> {
+    std::array<std::byte, sizeof(PushAllocationBinding) * 8> buffer;
+    std::pmr::monotonic_buffer_resource pool{ buffer.data(), buffer.size() };
+    auto allocs = std::pmr::vector<PushAllocationBinding>{ {
         desc.sceneViewData.getView(),
-            m_indirectCommands,
-            desc.positions.getView(),
-            desc.indices.getView(),
-            desc.clusters.getView(),
-            desc.meshes.getView(),
-            desc.culledInstances.getView(),
-    };
+        m_indirectCommands,
+        desc.positions.getView(),
+        desc.normals.getView(),
+        desc.indices.getView(),
+        desc.clusters.getView(),
+        desc.meshes.getView(),
+        desc.culledInstances.getView(),
+    }, &pool };
 
     PushAllocationsDesc pushAllocs = {
         .allocations = allocs,
