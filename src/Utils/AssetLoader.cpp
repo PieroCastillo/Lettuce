@@ -299,7 +299,7 @@ auto AssetLoader::LoadGtlfAsGeometry(Device* pDevice, std::string_view pathStr) 
                 ++localClusterIdx;
             }
 
-            DebugPrint("[ASSET LOADER REPORT]", "mesh {} meshlets {} vertices {} indices {}", mesh.name, meshlets.size(), posAcc.count, idxAcc.count);
+            // DebugPrint("[ASSET LOADER REPORT]", "mesh {} meshlets {} vertices {} indices {}", mesh.name, meshlets.size(), posAcc.count, idxAcc.count);
         }
 
         auto meshData = MeshStorage{
@@ -310,39 +310,67 @@ auto AssetLoader::LoadGtlfAsGeometry(Device* pDevice, std::string_view pathStr) 
         };
         source.meshes.push_back(meshData);
 
-        DebugPrint("                     ", "clusterOffset={} clusterCount={}\n", meshData.clusterOffset, meshData.clusterCount);
+        // DebugPrint("                     ", "clusterOffset={} clusterCount={}\n", meshData.clusterOffset, meshData.clusterCount);
     }
 
-    const auto& nodesIdxs = asset->scenes.at(asset->defaultScene.value()).nodeIndices;
-    const auto nodeCount = nodesIdxs.size();
-    source.instances.reserve(nodeCount);
+    const auto& scene = asset->scenes.at(asset->defaultScene.value());
+    source.instances.reserve(asset->nodes.size());
 
-    for (auto nodeIdx : nodesIdxs)
+    struct NodeStackEntry
     {
-        const auto& node = asset->nodes[nodeIdx];
+        uint32_t nodeIdx;
+        glm::mat4 parentTransform;
+    };
 
-        auto transform = glm::identity<float4x4>();
-        if (std::holds_alternative<fastgltf::math::fmat4x4>(node.transform))
+    std::vector<NodeStackEntry> stack;
+    stack.reserve(asset->nodes.size());
+
+    for (auto it = scene.nodeIndices.rbegin(); it != scene.nodeIndices.rend(); ++it)
+        stack.push_back({ static_cast<uint32_t>(*it), glm::identity<glm::mat4>() });
+
+
+    while (!stack.empty())
+    {
+        const auto entry = stack.back();
+        stack.pop_back();
+
+        const auto& node = asset->nodes[entry.nodeIdx];
+        auto localTransform = glm::identity<glm::mat4>();
+
+        if (const auto* matrix = std::get_if<fastgltf::math::fmat4x4>(&node.transform))
         {
-            const auto& m = std::get<fastgltf::math::fmat4x4>(node.transform);
-            transform = glm::make_mat4(m.data());
+            localTransform = glm::make_mat4(matrix->data());
         }
-        else if (std::holds_alternative<fastgltf::TRS>(node.transform))
+        else if (const auto* trs = std::get_if<fastgltf::TRS>(&node.transform))
         {
-            const auto& trs = std::get<fastgltf::TRS>(node.transform);
-            transform = glm::translate(glm::mat4(1.0f), glm::vec3(trs.translation.x(), trs.translation.y(), trs.translation.z())) *
-                glm::mat4_cast(glm::quat(trs.rotation.w(), trs.rotation.x(), trs.rotation.y(), trs.rotation.z())) *
-                glm::scale(glm::mat4(1.0f), glm::vec3(trs.scale.x(), trs.scale.y(), trs.scale.z()));
+            auto scaleMatrix = glm::scale(glm::mat4(1.0f), glm::vec3(trs->scale.x(), trs->scale.y(), trs->scale.z()));
+            auto rotMatrix = glm::mat4_cast(glm::quat(trs->rotation.w(), trs->rotation.x(), trs->rotation.y(), trs->rotation.z()));
+            auto translationMatrix = glm::translate(glm::mat4(1.0f), glm::vec3(trs->translation.x(), trs->translation.y(), trs->translation.z()));
+            localTransform = translationMatrix * rotMatrix * scaleMatrix;
         }
 
-        auto inst = InstanceStorage{
-            .localTransform = transform,
-            .invLocalTransform = glm::inverse(transform),
-            .meshIdx = (uint32_t)(node.meshIndex.value_or(std::numeric_limits<uint64_t>::max())),
-        };
-        source.instances.push_back(inst);
+        const auto worldTransform = entry.parentTransform * localTransform;
+
+        if (node.meshIndex.has_value())
+        {
+            InstanceStorage instance = {
+                .localTransform = worldTransform,
+                .invLocalTransform = glm::inverse(worldTransform),
+                .meshIdx = static_cast<uint32_t>(*node.meshIndex),
+            };
+            source.instances.push_back(instance);
+        }
+
+        // Reverse iteration preserves the original child ordering in DFS
+        for (auto it = node.children.rbegin(); it != node.children.rend(); ++it)
+        {
+            NodeStackEntry frame = {
+                .nodeIdx = static_cast<uint32_t>(*it),
+                .parentTransform = worldTransform
+            };
+            stack.push_back(frame);
+        }
     }
-
     DebugPrint("[ASSET LOADER STATISTICS]", "#(position, normal, tangent, uvs): {}, {}, {}, {}  \n #idx : {} \n #clusters : {} \n #meshes : {} \n", source.positions.size(), source.normals.size(), source.tangents.size(), source.texCoords0.size(), source.indices.size(), source.clusters.size(), source.meshes.size());
 
     return source;

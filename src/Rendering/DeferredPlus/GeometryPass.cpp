@@ -114,12 +114,19 @@ void GeometryPass::Destroy()
 
 void GeometryPass::Record(CommandBuffer& cmd, const GeometryPassRecordDesc& desc)
 {
-    BarrierDesc bCompInd[] = { {
+    BarrierDesc bClearComp = {
+        .srcAccess = PipelineAccess::Write,
+        .srcStage = PipelineStage::Clear,
+        .dstAccess = PipelineAccess::Read,
+        .dstStage = PipelineStage::ComputeShader,
+    };
+
+    BarrierDesc bCompInd = {
         .srcAccess = PipelineAccess::Write,
         .srcStage = PipelineStage::ComputeShader,
         .dstAccess = PipelineAccess::Read,
         .dstStage = PipelineStage::DrawIndirect,
-    }, };
+    };
 
     AttachmentDesc colorAttachments[2] = {
     {
@@ -163,19 +170,21 @@ void GeometryPass::Record(CommandBuffer& cmd, const GeometryPassRecordDesc& desc
     constexpr uint32_t computeNumThreadsX = 32;
     uint32_t groupCountX = (desc.culledInstances.size() + (computeNumThreadsX - 1)) / computeNumThreadsX;
 
+    cmd.Fill(m_indirectCommands, 0, 0, 1);
+
+    cmd.Barrier({ bClearComp });
+
     cmd.BindPipeline(pBuild);
     cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Compute);
     cmd.PushAllocations(pushAllocs);
     cmd.Dispatch(groupCountX, 1, 1);
 
-    cmd.Barrier(bCompInd);
+    cmd.Barrier({ bCompInd });
 
     cmd.BeginRendering(renderPassDesc);
-
     cmd.BindPipeline(pPass);
     cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Graphics);
     cmd.PushAllocations(pushAllocs);
     cmd.ExecuteIndirect({ m_indirect, 0, desc.culledInstances.size() });
-
     cmd.EndRendering();
 }

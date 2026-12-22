@@ -39,9 +39,7 @@ void buildCommandsMain(uint3 gid: SV_DispatchThreadID,
     // thread check
     var sceneViewData = std.loadAddr<std.SceneViewData>(pc.sceneViewDataAddr)[0];
     if (idx >= sceneViewData.instanceCount)
-    {
         return;
-    }
 
     // in
     var instance = std.loadAddr<std.InstanceStorage>(pc.instanceStorageAddr)[idx];
@@ -51,10 +49,7 @@ void buildCommandsMain(uint3 gid: SV_DispatchThreadID,
     var drawCmdStorage = std.loadAddr<std.IndirectCommandStorage>(pc.indirectCommandsAddr);
 
     if (idx == 0)
-    {
-        drawCmdStorage.count = 0;
-    }
-    GroupMemoryBarrierWithGroupSync();
+        drawCmdStorage.count = sceneViewData.instanceCount;
 
     std.VkDrawIndirectCommand drawCmd;
     drawCmd.vertexCount = maxIndices; // full pulling
@@ -63,9 +58,7 @@ void buildCommandsMain(uint3 gid: SV_DispatchThreadID,
     drawCmd.firstInstance = mesh.clusterOffset;
 
     // write output
-    uint cmdIdx;
-    InterlockedAdd(drawCmdStorage.count, 1, cmdIdx);
-    drawCmdStorage.commands[cmdIdx] = drawCmd;
+    drawCmdStorage.commands[idx] = drawCmd;
 }
 
 [shader("vertex")]
