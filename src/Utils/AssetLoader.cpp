@@ -276,11 +276,35 @@ auto AssetLoader::LoadGtlfAsGeometry(Device* pDevice, std::string_view pathStr) 
                 for (int idx = ml.triangle_offset; idx < ml.triangle_offset + (ml.triangle_count * 3); ++idx)
                     source.indices.push_back(meshletTris[idx]);
 
+                // compute cone & centroid
+                auto bounds = meshopt_computeMeshletBounds(
+                    meshletVerts.data() + ml.vertex_offset,
+                    meshletTris.data() + ml.triangle_offset,
+                    ml.triangle_count,
+                    &tempPosStream.data()->x,
+                    posAcc.count,
+                    sizeof(float3)
+                );
+
+                float4 cone = { bounds.cone_axis[0], bounds.cone_axis[1], bounds.cone_axis[2], bounds.cone_cutoff };
+                float4 centroid = { bounds.center[0], bounds.center[1], bounds.center[2], bounds.radius };
+
+                // computes AABB
+                float3 aabbMin = tempPosStream[meshletVerts[ml.vertex_offset]];
+                float3 aabbMax = aabbMin;
+
+                for (int i = ml.vertex_offset; i < ml.vertex_offset + ml.vertex_count; ++i)
+                {
+                    auto pos = tempPosStream[meshletVerts[i]];
+                    aabbMin = glm::min(aabbMin, pos);
+                    aabbMax = glm::max(aabbMax, pos);
+                }
+
                 auto cluster = ClusterStorage{
-                    .cone = {},
-                    .aabbMin = {},
-                    .aabbMax = {},
-                    .centroid = {},
+                    .cone = cone,
+                    .aabbMin = float4(aabbMin, 0),
+                    .aabbMax = float4(aabbMax, 0),
+                    .centroid = centroid,
                     .materialHeap = 0,
                     .materialID = 0,
                     .positionsBaseOffset = (uint32_t)(posOldSize),
@@ -298,7 +322,6 @@ auto AssetLoader::LoadGtlfAsGeometry(Device* pDevice, std::string_view pathStr) 
                 source.clusters.push_back(cluster);
                 ++localClusterIdx;
             }
-
             // DebugPrint("[ASSET LOADER REPORT]", "mesh {} meshlets {} vertices {} indices {}", mesh.name, meshlets.size(), posAcc.count, idxAcc.count);
         }
 

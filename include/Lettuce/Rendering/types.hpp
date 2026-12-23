@@ -17,6 +17,7 @@ namespace Lettuce::Rendering
 {
     struct SceneViewData
     {
+        float4 frustrumPlanes[6];
         float4x4 viewProj;
         float4x4 invViewProj;
         float3 cameraPosition;
@@ -29,6 +30,12 @@ namespace Lettuce::Rendering
     {
         uint32_t depthTextureIdx; // must be on sampled texture heap
         uint32_t gbufferTextureIdx; // must be on sampled texture heap
+    };
+
+    struct DrawRecord
+    {
+        uint32_t clusterIdx;
+        uint32_t instanceIdx;
     };
 
     struct ClusterStorage

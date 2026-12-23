@@ -34,7 +34,12 @@ auto Camera3D::Update(const CameraUpdateDesc& desc) -> Lettuce::Rendering::Scene
     auto viewProj = projection * view;
 
     Lettuce::Rendering::SceneViewData result{};
-
+    result.frustrumPlanes[0] = viewProj[3] + viewProj[0];
+    result.frustrumPlanes[1] = viewProj[3] - viewProj[0];
+    result.frustrumPlanes[2] = viewProj[3] + viewProj[1];
+    result.frustrumPlanes[3] = viewProj[3] - viewProj[1];
+    result.frustrumPlanes[4] = viewProj[2];
+    result.frustrumPlanes[5] = viewProj[3] - viewProj[2];
     result.viewProj = viewProj;
     result.invViewProj = glm::inverse(viewProj);
     result.cameraPosition = m_Position;

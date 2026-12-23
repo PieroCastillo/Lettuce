@@ -187,7 +187,7 @@ void createRenderingObjects()
     DeferredPlus::GeometryPassDesc geomPassDesc = {
         .device = *device,
         .descriptorTable = descriptorTable,
-        .maxCulledInstances = 10,
+        .maxInstancedClusters = 10000,
     };
     geometryPass = std::make_unique<DeferredPlus::GeometryPass>(geomPassDesc);
 
@@ -213,7 +213,7 @@ void loadModel()
     SceneViewDesc sceneDesc = {
         .device = *device,
         .sources = srcs,
-        .maxInstanceCount = 20,
+        .maxInstanceCount = 100000,
     };
     scene = std::make_unique<SceneView>(sceneDesc);
 

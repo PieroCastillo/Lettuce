@@ -55,7 +55,6 @@ enum class RebuildType {
     Destroy,
 };
 
-// constexpr std::string_view modelPath = "../../../../external/models/DragonAttenuation.glb";
 constexpr std::string_view modelPath = "../../../../external/niagara_bistro/bistro.gltf";
 constexpr std::string_view skyboxPath = "../../../../external/skyboxes/iceEnvironment.ktx2";
 constexpr uint32_t depthTexHeapIdx() { return 0; }
@@ -188,7 +187,7 @@ void createRenderingObjects()
     DeferredPlus::GeometryPassDesc geomPassDesc = {
         .device = *device,
         .descriptorTable = descriptorTable,
-        .maxCulledInstances = 100000,
+        .maxInstancedClusters = 100000,
     };
     geometryPass = std::make_unique<DeferredPlus::GeometryPass>(geomPassDesc);
 
