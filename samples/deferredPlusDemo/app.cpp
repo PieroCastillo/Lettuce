@@ -187,7 +187,7 @@ void createRenderingObjects()
     DeferredPlus::GeometryPassDesc geomPassDesc = {
         .device = *device,
         .descriptorTable = descriptorTable,
-        .maxInstancedClusters = 10000,
+        .maxInstancedClusters = 3446,
     };
     geometryPass = std::make_unique<DeferredPlus::GeometryPass>(geomPassDesc);
 
@@ -213,7 +213,7 @@ void loadModel()
     SceneViewDesc sceneDesc = {
         .device = *device,
         .sources = srcs,
-        .maxInstanceCount = 100000,
+        .maxInstanceCount = 10,
     };
     scene = std::make_unique<SceneView>(sceneDesc);
 
@@ -338,7 +338,7 @@ void mainLoop()
             .indices = scene->GetIndicesView(),
             .clusters = scene->GetClustersView(),
             .meshes = scene->GetMeshesView(),
-            .culledInstances = scene->GetInstanceTable(),
+            .instances = scene->GetInstanceTable(),
             .rtColorOutput = tGeometryTarget,
             .rtDepth = tDepthTarget,
             .rtPick = tPickTexture,

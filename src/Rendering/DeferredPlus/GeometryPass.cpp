@@ -205,7 +205,7 @@ void GeometryPass::Record(CommandBuffer& cmd, const GeometryPassRecordDesc& desc
         desc.indices.getView(),
         desc.clusters.getView(),
         desc.meshes.getView(),
-        desc.culledInstances.getView(),
+        desc.instances.getView(),
         m_records,
     }, &pool };
 
@@ -215,7 +215,7 @@ void GeometryPass::Record(CommandBuffer& cmd, const GeometryPassRecordDesc& desc
     };
 
     constexpr uint32_t computeNumThreadsX = 32;
-    uint32_t instancesGroupCountX = (desc.culledInstances.size() + computeNumThreadsX - 1) / computeNumThreadsX;
+    uint32_t instancesGroupCountX = (desc.instances.size() + computeNumThreadsX - 1) / computeNumThreadsX;
     uint32_t recordsGroupCountX = (m_maxInstancedClusters + computeNumThreadsX - 1) / computeNumThreadsX;
 
     cmd.Fill(m_records, 0, 0, 1); // drawRecordStorage.size = 0

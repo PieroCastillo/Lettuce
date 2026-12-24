@@ -338,7 +338,7 @@ void mainLoop()
             .indices = scene->GetIndicesView(),
             .clusters = scene->GetClustersView(),
             .meshes = scene->GetMeshesView(),
-            .culledInstances = scene->GetInstanceTable(),
+            .instances = scene->GetInstanceTable(),
             .rtColorOutput = tGeometryTarget,
             .rtDepth = tDepthTarget,
             .rtPick = tPickTexture,

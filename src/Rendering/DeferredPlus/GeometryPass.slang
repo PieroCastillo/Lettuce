@@ -78,9 +78,7 @@ void buildCommandsMain(uint3 gid: SV_DispatchThreadID)
         return;
 
     if (idx == 0)
-    {
-        std.loadAddr<std.IndirectCommandStorage>(pc.indirectCommandsAddr).count = min(recordCount, drawRecordStorage[0].capacity);
-    }
+        std.loadAddr<std.IndirectCommandStorage>(pc.indirectCommandsAddr).count = recordCount;
 
     var drawRecord = drawRecordStorage[0].records[idx];
     var instance = std.loadAddr<std.InstanceStorage>(pc.instanceStorageAddr)[drawRecord.instanceIdx];

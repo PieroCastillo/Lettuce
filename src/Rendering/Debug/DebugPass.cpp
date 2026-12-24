@@ -151,7 +151,7 @@ void DebugPass::Record(CommandBuffer& cmd, const DebugPassRecordDesc& desc)
             desc.indices.getView(),
             desc.clusters.getView(),
             desc.meshes.getView(),
-            desc.culledInstances.getView(),
+            desc.instances.getView(),
     };
 
     PushAllocationsDesc pushAllocs = {
@@ -160,7 +160,7 @@ void DebugPass::Record(CommandBuffer& cmd, const DebugPassRecordDesc& desc)
     };
 
     constexpr uint32_t computeNumThreadsX = 32;
-    uint32_t groupCountX = (desc.culledInstances.size() + (computeNumThreadsX - 1)) / computeNumThreadsX;
+    uint32_t groupCountX = (desc.instances.size() + (computeNumThreadsX - 1)) / computeNumThreadsX;
 
     cmd.BindPipeline(pBuildCommands);
     cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Compute);
@@ -174,7 +174,7 @@ void DebugPass::Record(CommandBuffer& cmd, const DebugPassRecordDesc& desc)
     cmd.BindPipeline(pPass);
     cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Graphics);
     cmd.PushAllocations(pushAllocs);
-    cmd.ExecuteIndirect({ isPass, 0, desc.culledInstances.size() });
+    cmd.ExecuteIndirect({ isPass, 0, desc.instances.size() });
 
     cmd.EndRendering();
 }
