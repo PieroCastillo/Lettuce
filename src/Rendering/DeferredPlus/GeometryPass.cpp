@@ -171,7 +171,7 @@ void GeometryPass::Record(CommandBuffer& cmd, const GeometryPassRecordDesc& desc
         .srcAccess = PipelineAccess::Write,
         .srcStage = PipelineStage::ComputeShader,
         .dstAccess = PipelineAccess::Read,
-        .dstStage = PipelineStage::DrawIndirect,
+        .dstStage = PipelineStage::DrawIndirect | PipelineStage::VertexShader,
     };
 
     AttachmentDesc colorAttachments[2] = {

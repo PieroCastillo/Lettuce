@@ -7,8 +7,6 @@ __include "../shaderShared/std.shapes.gen.part.slang";
 __include "../shaderShared/std.procedural.part.slang";
 
 const static uint computeNumThreadsX = 32;
-const static uint maxTriangles = 126;
-const static uint maxIndices = maxTriangles * 3;
 
 Texture2D<float4> sampledTextures[];
 SamplerState samplers[];
@@ -84,18 +82,16 @@ void buildCommandsMain(uint3 gid: SV_DispatchThreadID)
     var instance = std.loadAddr<std.InstanceStorage>(pc.instanceStorageAddr)[drawRecord.instanceIdx];
     var cluster = std.loadAddr<std.ClusterStorage>(pc.clusterStorageAddr)[drawRecord.clusterIdx];
 
-    // var culled = frustumCull(cluster.aabbMin.xyz, cluster.aabbMax.xyz, instance.localTransform, sceneViewData.frustrumPlanes);
+    var culled = frustumCull(cluster.aabbMin.xyz, cluster.aabbMax.xyz, instance.localTransform, sceneViewData.frustrumPlanes);
 
-    // if (!culled)
-    //     culled = backfaceCull(cluster, instance, sceneViewData);
-
-    var culled = false;
+    if (!culled)
+        culled = backfaceCull(cluster, instance, sceneViewData);
 
     std.VkDrawIndirectCommand drawCmd;
 
-    drawCmd.vertexCount = cluster.triangleCount * 3;
+    drawCmd.vertexCount = cluster.triangleCount;
     drawCmd.instanceCount = culled ? 0 : 1;
-    drawCmd.firstVertex = 0;
+    drawCmd.firstVertex = 0;   
     drawCmd.firstInstance = 0;
 
     std.loadAddr<std.IndirectCommandStorage>(pc.indirectCommandsAddr).commands[idx] = drawCmd;
@@ -111,7 +107,7 @@ std.DeferredVSOutput vertMain(uint vertexID: SV_VulkanVertexID, uint drawIdx: SV
 
     std.DeferredVSOutput output = {};
 
-    if (vertexID >= cluster.triangleCount * 3)
+    if (vertexID >= cluster.triangleCount)
     {
         output.position = float4(0, 0, 0, 1);
         return output;

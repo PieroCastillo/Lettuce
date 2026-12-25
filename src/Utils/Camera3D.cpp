@@ -34,17 +34,27 @@ auto Camera3D::Update(const CameraUpdateDesc& desc) -> Lettuce::Rendering::Scene
     auto viewProj = projection * view;
 
     Lettuce::Rendering::SceneViewData result{};
-    result.frustrumPlanes[0] = viewProj[3] + viewProj[0];
-    result.frustrumPlanes[1] = viewProj[3] - viewProj[0];
-    result.frustrumPlanes[2] = viewProj[3] + viewProj[1];
-    result.frustrumPlanes[3] = viewProj[3] - viewProj[1];
-    result.frustrumPlanes[4] = viewProj[2];
-    result.frustrumPlanes[5] = viewProj[3] - viewProj[2];
     result.viewProj = viewProj;
     result.invViewProj = glm::inverse(viewProj);
     result.cameraPosition = m_Position;
     result.cameraForward = forward;
     result.instanceCount = 0;
+
+    auto vp = glm::transpose(viewProj);
+
+    result.frustrumPlanes[0] = vp[3] + vp[0]; // Left
+    result.frustrumPlanes[1] = vp[3] - vp[0]; // Right
+    result.frustrumPlanes[2] = vp[3] + vp[1]; // Bottom
+    result.frustrumPlanes[3] = vp[3] - vp[1]; // Top
+    result.frustrumPlanes[4] = vp[2];         // Near (Vulkan [0, 1])
+    result.frustrumPlanes[5] = vp[3] - vp[2]; // Far
+
+    // planes normalization (optional but recommendable for AABB frustrum culling)
+    for (int i = 0; i < 6; ++i)
+    {
+        float len = glm::length(glm::vec3(result.frustrumPlanes[i]));
+        result.frustrumPlanes[i] /= len;
+    }
 
     return result;
 }

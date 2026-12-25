@@ -275,36 +275,48 @@ namespace Lettuce::Core
             : VK_PIPELINE_BIND_POINT_MAX_ENUM;
     }
 
-    constexpr VkAccessFlags2 ToVkAccess(PipelineAccess access)
+    constexpr VkAccessFlags2 ToVkAccess(PipelineAccess access) noexcept
     {
-        return access == PipelineAccess::Read ? VK_ACCESS_MEMORY_READ_BIT : VK_ACCESS_MEMORY_WRITE_BIT;
+        VkAccessFlags2 result = VK_ACCESS_2_NONE;
+        if (HasFlag(access, PipelineAccess::Read))  result |= VK_ACCESS_2_MEMORY_READ_BIT;
+        if (HasFlag(access, PipelineAccess::Write)) result |= VK_ACCESS_2_MEMORY_WRITE_BIT;
+        return result;
     }
 
     constexpr VkPipelineStageFlags2 kPipelineStageTable[] =
     {
-        VK_PIPELINE_STAGE_2_NONE,
-        VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT,
-        VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT,
-        VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT,
-        VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT,
-        VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-        VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT,
-        VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-        VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-        VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,
-        VK_PIPELINE_STAGE_2_COPY_BIT,
-        VK_PIPELINE_STAGE_2_BLIT_BIT,
-        VK_PIPELINE_STAGE_2_RESOLVE_BIT,
-        VK_PIPELINE_STAGE_2_CLEAR_BIT,
-        VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR,
-        VK_PIPELINE_STAGE_2_COMMAND_PREPROCESS_BIT_EXT,
+        VK_PIPELINE_STAGE_2_DRAW_INDIRECT_BIT,          // bit 0
+        VK_PIPELINE_STAGE_2_TASK_SHADER_BIT_EXT,        // bit 1
+        VK_PIPELINE_STAGE_2_MESH_SHADER_BIT_EXT,        // bit 2
+        VK_PIPELINE_STAGE_2_VERTEX_SHADER_BIT,          // bit 3
+        VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,        // bit 4
+        VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT,   // bit 5
+        VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,    // bit 6
+        VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,// bit 7
+        VK_PIPELINE_STAGE_2_COMPUTE_SHADER_BIT,         // bit 8
+        VK_PIPELINE_STAGE_2_COPY_BIT,                   // bit 9
+        VK_PIPELINE_STAGE_2_BLIT_BIT,                   // bit 10
+        VK_PIPELINE_STAGE_2_RESOLVE_BIT,                // bit 11
+        VK_PIPELINE_STAGE_2_CLEAR_BIT,                  // bit 12
+        VK_PIPELINE_STAGE_2_RAY_TRACING_SHADER_BIT_KHR, // bit 13
+        VK_PIPELINE_STAGE_2_COMMAND_PREPROCESS_BIT_EXT, // bit 14
     };
-    constexpr VkPipelineStageFlags2 ToVkPipelineStageFlags(PipelineStage stage)
+
+    constexpr VkPipelineStageFlags2 ToVkPipelineStageFlags(PipelineStage stage) noexcept
     {
-        const uint32_t index = static_cast<uint32_t>(stage);
-        return index < static_cast<uint64_t>(PipelineStage::Count)
-            ? kPipelineStageTable[index]
-            : VK_PIPELINE_STAGE_2_NONE;
+        VkPipelineStageFlags2 result = VK_PIPELINE_STAGE_2_NONE;
+        uint32_t bits = std::to_underlying(stage);
+
+        while (bits != 0)
+        {
+            const int index = std::countr_zero(bits);
+            if (index < std::ssize(kPipelineStageTable))
+            {
+                result |= kPipelineStageTable[index];
+            }
+            bits &= (bits - 1); // clear the least significant bit
+        }
+        return result;
     }
 
     constexpr VkAttachmentLoadOp kLoadOpTable[] =

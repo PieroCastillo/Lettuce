@@ -4,6 +4,7 @@ Created by @PieroCastillo on 2025-12-26
 #ifndef LETTUCE_CORE_API_HPP
 #define LETTUCE_CORE_API_HPP
 
+// standard headers
 #include <array>
 #include <cstdint>
 #include <optional>
@@ -11,7 +12,10 @@ Created by @PieroCastillo on 2025-12-26
 #include <span>
 #include <string_view>
 #include <variant>
+
+// project headers
 #include "basicTypes.hpp"
+#include "enableBitMask.hpp"
 #include "formats.hpp"
 
 // external libs
@@ -51,18 +55,31 @@ namespace Lettuce::Core
     enum class CompareOp : uint8_t { Never, Less, Equal, LessOrEqual, Greater, NotEqual, GreaterOrEqual, Always };
     enum class PipelineBindPoint : uint8_t { Graphics, Compute, RayTracing, Count };
     enum class PipelineType : uint8_t { PrimitiveShading, Mesh, Compute, RayTracing };
-    enum class PipelineAccess : uint8_t { Read, Write };
-    enum class PipelineStage : uint8_t {
-        None,
-        DrawIndirect,
-        TaskShader, MeshShader, VertexShader, FragmentShader,
-        EarlyFragmentTests, LateFragmentTests,
-        ColorAttachmentOutput,
-        ComputeShader,
-        Copy, Blit, Resolve, Clear,
-        RayTracingShader,
-        CommandPreprocess,
-        Count,
+    enum class PipelineAccess : uint8_t
+    {
+        None  = 0,
+        Read  = 1 << 0,
+        Write = 1 << 1,
+    };
+
+    enum class PipelineStage : uint32_t
+    {
+        None                  = 0,
+        DrawIndirect          = 1u << 0,
+        TaskShader            = 1u << 1,
+        MeshShader            = 1u << 2,
+        VertexShader          = 1u << 3,
+        FragmentShader        = 1u << 4,
+        EarlyFragmentTests    = 1u << 5,
+        LateFragmentTests     = 1u << 6,
+        ColorAttachmentOutput = 1u << 7,
+        ComputeShader         = 1u << 8,
+        Copy                  = 1u << 9,
+        Blit                  = 1u << 10,
+        Resolve               = 1u << 11,
+        Clear                 = 1u << 12,
+        RayTracingShader      = 1u << 13,
+        CommandPreprocess     = 1u << 14,
     };
     enum class BlendMode : uint16_t { None, StandardAlphaBlending, MaxBlending, Count };
     enum class LoadOp : uint8_t { Load, Clear, None, Count };
@@ -70,6 +87,10 @@ namespace Lettuce::Core
     enum class QueueType : uint8_t { Graphics, Compute, Copy };
     enum class RenderTargetType : uint16_t { ColorRGB_R32UInt, ColorRGB_sRGB, ColorRGBA_sRGB, Depth_D32, Depth_D16 };
     enum class IndirectType : uint8_t { Draw, DrawMesh, Dispatch }; // TraceRays, DeviceGenerated
+
+    // enable flags
+    template <> struct EnableBitMaskOperators<PipelineAccess> : std::true_type {};
+    template <> struct EnableBitMaskOperators<PipelineStage> : std::true_type {};
 
     // Resources
     struct MemoryViewInfo
@@ -361,7 +382,6 @@ namespace Lettuce::Core
         MemoryView srcMemory;
         uint32_t srcOffset;
     };
-
 
     struct QueryResults
     {

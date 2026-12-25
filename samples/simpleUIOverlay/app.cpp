@@ -187,7 +187,7 @@ void createRenderingObjects()
     DeferredPlus::GeometryPassDesc geomPassDesc = {
         .device = *device,
         .descriptorTable = descriptorTable,
-        .maxInstancedClusters = 100000,
+        .maxInstancedClusters = 500000,
     };
     geometryPass = std::make_unique<DeferredPlus::GeometryPass>(geomPassDesc);
 
