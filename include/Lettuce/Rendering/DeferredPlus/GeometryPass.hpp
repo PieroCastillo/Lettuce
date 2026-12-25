@@ -17,7 +17,7 @@ namespace Lettuce::Rendering::DeferredPlus
     {
         Device& device;
         DescriptorTable descriptorTable;
-        uint32_t maxCulledInstances;
+        uint32_t maxInstancedClusters;
     };
 
     struct GeometryPassRecordDesc
@@ -31,7 +31,7 @@ namespace Lettuce::Rendering::DeferredPlus
         GpuSpan<uint8_t> indices;
         GpuSpan<ClusterStorage> clusters;
         GpuSpan<MeshStorage> meshes;
-        GpuSpan<InstanceStorage> culledInstances;
+        GpuSpan<InstanceStorage> instances;
         // output
         TextureView rtColorOutput; // FORMAT: Raw_RGBA32_SFloat
         TextureView rtDepth;
@@ -42,10 +42,14 @@ namespace Lettuce::Rendering::DeferredPlus
     class GeometryPass : public BasePass
     {
     private:
-        Pipeline pBuild;
+        Pipeline pRecordBuild;
+        Pipeline pCulling;
         Pipeline pPass;
         IndirectCommandList m_indirect;
         MemoryView m_indirectCommands;
+        MemoryView m_records;
+        HostAddress m_recordHeaderAddr;
+        uint32_t m_maxInstancedClusters;
     public:
         GeometryPass() noexcept = default;
         explicit GeometryPass(const GeometryPassDesc&);

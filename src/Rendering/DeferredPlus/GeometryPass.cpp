@@ -26,9 +26,13 @@ GeometryPass::~GeometryPass()
 
 GeometryPass::GeometryPass(GeometryPass&& other) noexcept
     : BasePass(std::exchange(other.m_device, nullptr), std::move(other.m_descriptorTable)),
+    m_maxInstancedClusters(std::move(other.m_maxInstancedClusters)),
+    pRecordBuild(std::move(other.pRecordBuild)),
     pPass(std::move(other.pPass)),
     m_indirect(std::move(other.m_indirect)),
-    m_indirectCommands(std::move(other.m_indirectCommands))
+    m_indirectCommands(std::move(other.m_indirectCommands)),
+    m_records(std::move(other.m_records)),
+    m_recordHeaderAddr(std::move(other.m_recordHeaderAddr))
 {
 }
 
@@ -40,16 +44,28 @@ GeometryPass& GeometryPass::operator=(GeometryPass&& other) noexcept
 
         m_device = std::exchange(other.m_device, nullptr);
         m_descriptorTable = std::move(other.m_descriptorTable);
+        m_maxInstancedClusters = std::move(other.m_maxInstancedClusters);
 
-        pBuild = std::move(other.pBuild);
+        pRecordBuild = std::move(other.pRecordBuild);
+        pCulling = std::move(other.pCulling);
         pPass = std::move(other.pPass);
         m_indirect = std::move(other.m_indirect);
         m_indirectCommands = std::move(other.m_indirectCommands);
+        m_records = std::move(other.m_records);
+        m_recordHeaderAddr = std::move(other.m_recordHeaderAddr);
     }
 
     return *this;
 }
 
+/*
+struct DrawRecordStorage
+{
+    uint32_t recordCount;
+    uint32_t capacity;
+    DrawRecord records[];
+};
+*/
 void GeometryPass::Create(const GeometryPassDesc& desc)
 {
     if (m_device)
@@ -57,6 +73,7 @@ void GeometryPass::Create(const GeometryPassDesc& desc)
 
     m_device = &desc.device;
     m_descriptorTable = desc.descriptorTable;
+    m_maxInstancedClusters = desc.maxInstancedClusters;
 
     try
     {
@@ -67,11 +84,14 @@ void GeometryPass::Create(const GeometryPassDesc& desc)
         auto formats = std::array{ Format::Raw_RGBA32_SFloat, Format::Atomic_R32_UInt };
 
         ComputePipelineDesc compDesc = {
-            .compEntryPoint = "buildCommandsMain",
+            .compEntryPoint = "buildDrawRecordsMain",
             .compShaderBinary = shader,
             .descriptorTable = desc.descriptorTable,
         };
-        pBuild = m_device->CreatePipeline(compDesc);
+        pRecordBuild = m_device->CreatePipeline(compDesc);
+
+        compDesc.compEntryPoint = "buildCommandsMain";
+        pCulling = m_device->CreatePipeline(compDesc);
 
         PrimitiveShadingPipelineDesc pipelineDesc = {
             .fragmentShadingRate = false,
@@ -84,8 +104,14 @@ void GeometryPass::Create(const GeometryPassDesc& desc)
             .descriptorTable = desc.descriptorTable,
         };
         pPass = m_device->CreatePipeline(pipelineDesc);
-        m_indirect = m_device->CreateIndirectCommandList({ IndirectType::Draw, desc.maxCulledInstances, 0 });
+        m_indirect = m_device->CreateIndirectCommandList({ IndirectType::Draw, desc.maxInstancedClusters, 0 });
         m_indirectCommands = m_device->GetIndirectCommandListView(m_indirect);
+
+        auto size = (2 * sizeof(uint32_t)) + (sizeof(DrawRecord) * desc.maxInstancedClusters);
+        m_records = m_device->CreateMemoryView({ size, true });
+
+        m_recordHeaderAddr = m_device->GetMemoryViewInfo(m_records).cpuAddress;
+        ((uint32_t*)m_recordHeaderAddr)[1] = desc.maxInstancedClusters; // capacity
 
         m_device->Destroy(shader);
     }
@@ -100,26 +126,53 @@ void GeometryPass::Destroy()
     if (!m_device)
         return;
 
+    m_device->Destroy(m_records);
     m_device->Destroy(m_indirect);
     m_device->Destroy(pPass);
-    m_device->Destroy(pBuild);
+    m_device->Destroy(pCulling);
+    m_device->Destroy(pRecordBuild);
 
     m_device = nullptr;
     m_descriptorTable = {};
-    pBuild = {};
+    m_maxInstancedClusters = 0;
+    pRecordBuild = {};
+    pCulling = {};
     pPass = {};
     m_indirect = {};
     m_indirectCommands = {};
+    m_records = {};
+    m_recordHeaderAddr = {};
 }
 
 void GeometryPass::Record(CommandBuffer& cmd, const GeometryPassRecordDesc& desc)
 {
-    BarrierDesc bCompInd[] = { {
+    BarrierDesc bCompComp = {
         .srcAccess = PipelineAccess::Write,
         .srcStage = PipelineStage::ComputeShader,
         .dstAccess = PipelineAccess::Read,
-        .dstStage = PipelineStage::DrawIndirect,
-    }, };
+        .dstStage = PipelineStage::ComputeShader,
+    };
+
+    BarrierDesc bClearClear = {
+        .srcAccess = PipelineAccess::Write,
+        .srcStage = PipelineStage::Clear,
+        .dstAccess = PipelineAccess::Write,
+        .dstStage = PipelineStage::Clear,
+    };
+
+    BarrierDesc bClearComp = {
+        .srcAccess = PipelineAccess::Write,
+        .srcStage = PipelineStage::Clear,
+        .dstAccess = PipelineAccess::Read,
+        .dstStage = PipelineStage::ComputeShader,
+    };
+
+    BarrierDesc bCompInd = {
+        .srcAccess = PipelineAccess::Write,
+        .srcStage = PipelineStage::ComputeShader,
+        .dstAccess = PipelineAccess::Read,
+        .dstStage = PipelineStage::DrawIndirect | PipelineStage::VertexShader,
+    };
 
     AttachmentDesc colorAttachments[2] = {
     {
@@ -142,7 +195,7 @@ void GeometryPass::Record(CommandBuffer& cmd, const GeometryPassRecordDesc& desc
         .colorAttachments = std::span(colorAttachments),
         .depthStencilAttachment = depthAttachment,
     };
-    std::array<std::byte, sizeof(PushAllocationBinding) * 8> buffer;
+    std::array<std::byte, sizeof(PushAllocationBinding) * 9> buffer;
     std::pmr::monotonic_buffer_resource pool{ buffer.data(), buffer.size() };
     auto allocs = std::pmr::vector<PushAllocationBinding>{ {
         desc.sceneViewData.getView(),
@@ -152,7 +205,8 @@ void GeometryPass::Record(CommandBuffer& cmd, const GeometryPassRecordDesc& desc
         desc.indices.getView(),
         desc.clusters.getView(),
         desc.meshes.getView(),
-        desc.culledInstances.getView(),
+        desc.instances.getView(),
+        m_records,
     }, &pool };
 
     PushAllocationsDesc pushAllocs = {
@@ -161,21 +215,34 @@ void GeometryPass::Record(CommandBuffer& cmd, const GeometryPassRecordDesc& desc
     };
 
     constexpr uint32_t computeNumThreadsX = 32;
-    uint32_t groupCountX = (desc.culledInstances.size() + (computeNumThreadsX - 1)) / computeNumThreadsX;
+    uint32_t instancesGroupCountX = (desc.instances.size() + computeNumThreadsX - 1) / computeNumThreadsX;
+    uint32_t recordsGroupCountX = (m_maxInstancedClusters + computeNumThreadsX - 1) / computeNumThreadsX;
 
-    cmd.BindPipeline(pBuild);
+    cmd.Fill(m_records, 0, 0, 1); // drawRecordStorage.size = 0
+    cmd.Barrier({ bClearClear });
+    cmd.Fill(m_records, 4, m_maxInstancedClusters, 1); // drawRecordStorage.capacity = m_maxInstancedClusters
+    cmd.Fill(m_indirectCommands, 0, 0, 1); // drawCmdStorage.size = 0
+    
+    cmd.Barrier({ bClearComp });
+
+    cmd.BindPipeline(pRecordBuild);
     cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Compute);
     cmd.PushAllocations(pushAllocs);
-    cmd.Dispatch(groupCountX, 1, 1);
+    cmd.Dispatch(instancesGroupCountX, 1, 1);
 
-    cmd.Barrier(bCompInd);
+    cmd.Barrier({ bCompComp });
+
+    cmd.BindPipeline(pCulling);
+    cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Compute);
+    cmd.PushAllocations(pushAllocs);
+    cmd.Dispatch(recordsGroupCountX, 1, 1);
+
+    cmd.Barrier({ bCompInd });
 
     cmd.BeginRendering(renderPassDesc);
-
     cmd.BindPipeline(pPass);
     cmd.BindDescriptorTable(m_descriptorTable, PipelineBindPoint::Graphics);
     cmd.PushAllocations(pushAllocs);
-    cmd.ExecuteIndirect({ m_indirect, 0, desc.culledInstances.size() });
-
+    cmd.ExecuteIndirect({ m_indirect, 0, m_maxInstancedClusters });
     cmd.EndRendering();
 }

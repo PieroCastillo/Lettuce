@@ -27,6 +27,7 @@ rule("slang")
 
         local args = {
             "-matrix-layout-column-major",
+            "-experimental-feature",
             "-target", "spirv",
             "-profile", "spirv_1_6",
             "-fvk-use-entrypoint-name",

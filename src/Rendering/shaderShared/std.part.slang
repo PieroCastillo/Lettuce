@@ -33,4 +33,17 @@ struct IndirectCommandStorage
     uint32_t count;
     VkDrawIndirectCommand commands[];
 };
+
+struct DrawRecord
+{
+    uint32_t clusterIdx;
+    uint32_t instanceIdx;
+};
+
+struct DrawRecordStorage
+{
+    uint32_t size;
+    uint32_t capacity;
+    DrawRecord records[];
+};
 };

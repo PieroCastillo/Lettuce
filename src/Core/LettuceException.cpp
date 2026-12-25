@@ -89,11 +89,9 @@ LettuceException::LettuceException(LettuceResult r) : std::runtime_error(resultT
 
 LettuceException::LettuceException(VkResult r, Device* device) : std::runtime_error(resultToString(r)), vkResult(r)
 {
+    printStacktrace();
     if (vkResult != VK_ERROR_DEVICE_LOST)
-    {
-        printStacktrace();
         return;
-    }
 
     auto* dev = device->GetImplementation()->m_device;
 

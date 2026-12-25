@@ -31,7 +31,7 @@ namespace Lettuce::Rendering::Debug
         GpuSpan<uint8_t> indices;
         GpuSpan<ClusterStorage> clusters;
         GpuSpan<MeshStorage> meshes;
-        GpuSpan<InstanceStorage> culledInstances;
+        GpuSpan<InstanceStorage> instances;
         // output
         TextureView rtColorOutput;
         TextureView rtDepth;

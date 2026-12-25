@@ -4,6 +4,7 @@ namespace std
 {
 struct SceneViewData
 {
+    float4 frustrumPlanes[6];
     float4x4 viewProj;
     float4x4 invViewProj;
     float3 cameraPosition;
