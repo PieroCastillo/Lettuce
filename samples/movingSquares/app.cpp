@@ -245,7 +245,9 @@ void initLettuce()
 
     SurfaceDesc surfaceCI = {
         .device = *device,
+        .maxAnimations = 100,
         .maxImplicitGeometries = 10000,
+        .maxGlyphInstances = 10000,
         .maxBrushes = 10000,
         .maxDrawCommands = 10000,
         .colorOutputFormat = device->GetRenderTargetFormat(swapchain),

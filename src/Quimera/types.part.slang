@@ -15,6 +15,14 @@ struct ImplicitGeometryStorage
     float ctl, ctr, cbl, cbr; // corners
 };
 
+struct GlyphInstanceStorage
+{
+    uint32_t glyphIdx;
+    float offsetX;
+    float offsetY;
+    float reserved;
+};
+
 struct GlyphGeometryStorage
 {
     uint32_t descriptorIdx;
@@ -30,7 +38,7 @@ struct SolidColorBrushStorage
     float4 color;
 };
 
-struct LayoutStorage
+struct TransformStorage
 {
     float2 position;
     float2 scale;
@@ -65,6 +73,7 @@ struct PushConstants
     uint64_t scratchTransformsAddr;
     uint64_t scratchInvTransformsAddr;
     uint64_t drawCommandsAddr;
+    uint64_t glyphInstancesAddr;
     uint64_t layoutsAddr;
     uint64_t implicitGeometriesAddr;
     uint64_t glyphGeometriesAddr;

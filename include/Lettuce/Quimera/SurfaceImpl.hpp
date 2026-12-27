@@ -84,7 +84,7 @@ namespace Lettuce::Quimera
         std::vector<TextureView> slots;
         std::vector<uint32_t> freeIndices;
 
-        auto Push(TextureView texture) -> uint32_t
+        auto push_back(TextureView texture) -> uint32_t
         {
             uint32_t index;
 
@@ -136,12 +136,14 @@ namespace Lettuce::Quimera
         GpuStorageVector<float3x3> vScratchInvTransforms;
 
         GpuMappedVector<DrawCommand> bDrawCommands;
-        GpuPoolAllocator<LayoutStorage> bLayouts;
+        GpuMappedVector<GlyphInstanceStorage> bGlyphInstance;
+        GpuPoolAllocator<TransformStorage> bLayouts;
         GpuPoolAllocator<ImplicitGeometryStorage> bImplicitGeometry;
         GpuPoolAllocator<GlyphGeometryStorage> bGlyphGeometry;
         GpuPoolAllocator<SolidColorBrushStorage> bSolidColorBrush;
 
         std::vector<AnimationInstance> vAnimationInstances;
+        std::vector<GlyphInstanceStorage> vGlyphInstances;
         std::vector<DrawCommand> vDrawCommands;
 
         Sampler samplerDefault;

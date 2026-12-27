@@ -50,15 +50,20 @@ void SurfaceCommandBuffer::Draw(uint32_t zOrder, std::span<const Glyph> text, Br
 
         auto flags = DrawCommandPackFlags((uint32_t)GeometryHeap::Font, brushInfo.brushHeapIdx, 0, false, false);
 
+        auto glyphInstanceIdx = (uint32_t)surfImpl->vGlyphInstances.size();
+        auto instance = GlyphInstanceStorage {
+            .glyphIdx = fontInfo.glyphIdxDataMap[glyph.glyphID].storageIdx,
+            .offsetX = std::bit_cast<float>(glyph.offsetX),
+            .offsetY = std::bit_cast<float>(glyph.offsetY),
+        };
+        surfImpl->vGlyphInstances.push_back(instance);
+
         auto drawCmd = DrawCommand{
             .layoutIdx = layoutInfo.layoutIdx,
-            .geometryIdx = fontInfo.glyphIdxDataMap[glyph.glyphID].storageIdx,
+            .geometryIdx = glyphInstanceIdx,
             .brushIdx = brushInfo.brushIdx,
             .zOrder = zOrder,
             .flags = flags,
-            .reserved1 = glyph.offsetX,
-            .reserved2 = glyph.offsetY,
-            .reserved3 = 0,
         };
         surfImpl->vDrawCommands.push_back(drawCmd);
     }
@@ -75,15 +80,19 @@ void SurfaceCommandBuffer::DrawSurface(const DrawSurfaceDesc& desc)
     std::ranges::stable_sort(drawCmds, std::ranges::greater{}, &DrawCommand::zOrder);
     auto drawCmdCount = (uint32_t)drawCmds.size();
 
+    auto& glyphInstances = surfImpl->vGlyphInstances;
+
     // avoid UB
     if (drawCmds.size() >= surfImpl->bDrawCommands.capacity())
         return;
 
     // copy commands
     memcpy(surfImpl->bDrawCommands.data(), drawCmds.data(), drawCmds.size() * sizeof(DrawCommand));
+    memcpy(surfImpl->bGlyphInstance.data(), glyphInstances.data(), glyphInstances.size() * sizeof(GlyphInstanceStorage));
 
     // clear immediate render info for the next frame
     surfImpl->vDrawCommands.clear();
+    surfImpl->vGlyphInstances.clear();
 
     // set render target
     // if (surfImpl->twLastRenderTarget != desc.rtColorOutput) [[likely]]
@@ -101,15 +110,16 @@ void SurfaceCommandBuffer::DrawSurface(const DrawSurfaceDesc& desc)
     // }
 
     // set width & height
-    *(surfImpl->surfaceData) = { static_cast<uint32_t>(desc.renderArea.w), static_cast<uint32_t>(desc.renderArea.h), drawCmdCount, (uint32_t)(surfImpl->bLayouts.size() / sizeof(LayoutStorage)) };
+    *(surfImpl->surfaceData) = { static_cast<uint32_t>(desc.renderArea.w), static_cast<uint32_t>(desc.renderArea.h), drawCmdCount, (uint32_t)(surfImpl->bLayouts.size() / sizeof(TransformStorage)) };
 
-    std::array<std::byte, sizeof(PushAllocationBinding) * 8> buffer;
+    std::array<std::byte, sizeof(PushAllocationBinding) * 9> buffer;
     std::pmr::monotonic_buffer_resource pool{ buffer.data(), buffer.size() };
     auto allocs = std::pmr::vector<PushAllocationBinding>{ {
         surfImpl->surfaceData.getView(),
         surfImpl->vScratchTransforms.getView(),
         surfImpl->vScratchInvTransforms.getView(),
         surfImpl->bDrawCommands.getView(),
+        surfImpl->bGlyphInstance.getView(),
         surfImpl->bLayouts.getView(),
         surfImpl->bImplicitGeometry.getView(),
         surfImpl->bGlyphGeometry.getView(),

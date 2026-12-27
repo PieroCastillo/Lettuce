@@ -36,9 +36,10 @@ void SurfaceImpl::Create(const SurfaceDesc& desc)
     vScratchInvTransforms = GpuStorageVector<float3x3>(desc.device, desc.maxDrawCommands);
 
     bDrawCommands = GpuMappedVector<DrawCommand>(*pDevice, desc.maxDrawCommands);
-    bLayouts = GpuPoolAllocator<LayoutStorage>(*pDevice, desc.maxDrawCommands);
+    bGlyphInstance = GpuMappedVector<GlyphInstanceStorage>(*pDevice, desc.maxGlyphInstances);
+    bLayouts = GpuPoolAllocator<TransformStorage>(*pDevice, desc.maxDrawCommands);
     bImplicitGeometry = GpuPoolAllocator<ImplicitGeometryStorage>(*pDevice, desc.maxImplicitGeometries);
-    bGlyphGeometry = GpuPoolAllocator<GlyphGeometryStorage>(*pDevice, desc.maxImplicitGeometries);
+    bGlyphGeometry = GpuPoolAllocator<GlyphGeometryStorage>(*pDevice, desc.maxGlyphInstances);
     bSolidColorBrush = GpuPoolAllocator<SolidColorBrushStorage>(*pDevice, desc.maxBrushes);
 
     dtSurface = pDevice->CreateDescriptorTable({ 10000, 10, 10000 });
@@ -100,6 +101,7 @@ void SurfaceImpl::Destroy()
 
     bSolidColorBrush.reset();
     bGlyphGeometry.reset();
+    bGlyphInstance.reset();
     bImplicitGeometry.reset();
     bLayouts.reset();
     bDrawCommands.reset();

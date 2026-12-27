@@ -89,7 +89,7 @@ auto Surface::CreateAnimation(const NaturalMotionAnimationDesc& desc) -> Animati
 
 auto Surface::CreateGeometry(const ImplicitGeometryDesc& desc) -> Geometry
 {
-    auto geoIdx = impl->bImplicitGeometry.Push({
+    auto geoIdx = impl->bImplicitGeometry.push_back({
         desc.leftTopCornerRadious, desc.rightTopCornerRadious,
         desc.leftBottomCornerRadious, desc.rightBottomCornerRadious,
         });
@@ -127,13 +127,13 @@ auto Surface::CreateFont(const FontDesc& desc) -> Font
 
 auto Surface::CreateBrush(const SolidColorBrushDesc& desc) -> Brush
 {
-    auto brushIdx = impl->bSolidColorBrush.Push({ desc.color });
+    auto brushIdx = impl->bSolidColorBrush.push_back({ desc.color });
     return impl->brushes.allocate({ brushIdx, (uint32_t)BrushHeap::SolidColor });
 }
 
 auto Surface::CreateLayout(const LayoutDesc& desc) -> Layout
 {
-    auto layoutIdx = impl->bLayouts.Push({ desc.position, desc.scale, desc.skew, desc.anchorPoint, desc.rotation });
+    auto layoutIdx = impl->bLayouts.push_back({ desc.position, desc.scale, desc.skew, desc.anchorPoint, desc.rotation });
     return impl->layouts.allocate({ layoutIdx });
 }
 
@@ -206,8 +206,8 @@ void Surface::LoadGlyphs(CommandAllocator copyCmdAlloc, Font fontHandle, std::sp
         auto tex = impl->pDevice->CreateTextureView(TextureViewDesc{ dstBitmap.width, dstBitmap.rows, 1, Format::Raw_R8_UNorm, 1, 1 });
 
         // register
-        auto descriptorIdx = impl->sampledImgRegistry.Push(tex);
-        auto glyphStorageIdx = impl->bGlyphGeometry.Push({
+        auto descriptorIdx = impl->sampledImgRegistry.push_back(tex);
+        auto glyphStorageIdx = impl->bGlyphGeometry.push_back({
             descriptorIdx,
             glyph->bitmap_top * invFontSize,
             glyph->bitmap_left * invFontSize,

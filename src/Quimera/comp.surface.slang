@@ -37,7 +37,7 @@ void preprocessMain(uint3 gid: SV_DispatchThreadID)
     var surfaceData = reinterpret<Ptr<SurfaceData>>(pc.surfaceDataAddr)[0];
 
     var drawCmds = reinterpret<Ptr<DrawCommand>>(pc.drawCommandsAddr);
-    var layouts = reinterpret<Ptr<LayoutStorage>>(pc.layoutsAddr);
+    var layouts = reinterpret<Ptr<TransformStorage>>(pc.layoutsAddr);
     var transforms = reinterpret<Ptr<float3x3>>(pc.scratchTransformsAddr);
     var invTransforms = reinterpret<Ptr<float3x3>>(pc.scratchInvTransformsAddr);
 
@@ -61,7 +61,8 @@ VSOutput vertMain(uint vertexID: SV_VertexID, uint instanceID: SV_InstanceID)
 {
     var surfaceData = reinterpret<Ptr<SurfaceData>>(pc.surfaceDataAddr)[0];
     var drawCmds = reinterpret<Ptr<DrawCommand>>(pc.drawCommandsAddr);
-    var layouts = reinterpret<Ptr<LayoutStorage>>(pc.layoutsAddr);
+    var layouts = reinterpret<Ptr<TransformStorage>>(pc.layoutsAddr);
+    var glyphInstances = reinterpret<Ptr<GlyphInstanceStorage>>(pc.glyphInstancesAddr);
     var glyphs = reinterpret<Ptr<GlyphGeometryStorage>>(pc.glyphGeometriesAddr);
 
     var drawCmd = drawCmds[instanceID];
@@ -103,9 +104,10 @@ VSOutput vertMain(uint vertexID: SV_VertexID, uint instanceID: SV_InstanceID)
     float2 surfPos;
     if (geometryHeap == 1)
     {
-        var glyph = glyphs[drawCmd.geometryIdx];
-        var offsetX = asfloat(drawCmd.reserved1);
-        var offsetY = asfloat(drawCmd.reserved2);
+        var glyphInst = glyphInstances[drawCmd.geometryIdx];
+        var glyph = glyphs[glyphInst.glyphIdx];
+        var offsetX = glyphInst.offsetX;
+        var offsetY = glyphInst.offsetY;
 
         var glyphSize = float2(glyph.bitmapWidth, glyph.bitmapHeight);
         var glyphOffset = float2(offsetX + glyph.bitmapLeft, offsetY - glyph.bitmapTop);
@@ -147,6 +149,7 @@ PSOutput fragMain(VSOutput input)
     var drawCmds = reinterpret<Ptr<DrawCommand>>(pc.drawCommandsAddr);
     var implicitGeometries = reinterpret<Ptr<ImplicitGeometryStorage>>(pc.implicitGeometriesAddr);
     var solidColorBrushes = reinterpret<Ptr<SolidColorBrushStorage>>(pc.solidColorBrushesAddr);
+    var glyphInstances = reinterpret<Ptr<GlyphInstanceStorage>>(pc.glyphInstancesAddr);
     var glyphs = reinterpret<Ptr<GlyphGeometryStorage>>(pc.glyphGeometriesAddr);
 
     var drawCmd = drawCmds[input.drawCommandIdx];
@@ -173,7 +176,8 @@ PSOutput fragMain(VSOutput input)
         break;
     case 1:
     {
-        var glyph = glyphs[drawCmd.geometryIdx];
+        var glyphInst = glyphInstances[drawCmd.geometryIdx];
+        var glyph = glyphs[glyphInst.glyphIdx];
         var sd = sampledTextures[NonUniformResourceIndex(glyph.descriptorIdx)].Sample(samplers[samplerSdfIndex], input.uv).x;
 
         var width = max(fwidth(sd), 1e-6) * 0.75;
