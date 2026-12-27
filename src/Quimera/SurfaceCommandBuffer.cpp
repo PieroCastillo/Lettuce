@@ -29,7 +29,7 @@ void SurfaceCommandBuffer::Draw(uint32_t zOrder, Geometry geometry, Brush brush,
 
     auto flags = DrawCommandPackFlags(geoInfo.geometryHeapIdx, brushInfo.brushHeapIdx, 0, false, false);
 
-    surfImpl->vDrawCommands.push_back(DrawCommand{ layoutInfo.layoutIdx, geoInfo.geometryIdx, brushInfo.brushIdx, zOrder, false });
+    surfImpl->vDrawCommands.push_back(DrawCommand{ layoutInfo.layoutIdx, geoInfo.geometryIdx, brushInfo.brushIdx, zOrder, flags });
 }
 
 void SurfaceCommandBuffer::Draw(uint32_t zOrder, std::span<const Glyph> text, Brush brush, Layout baseLayout)
@@ -86,10 +86,10 @@ void SurfaceCommandBuffer::DrawSurface(const DrawSurfaceDesc& desc)
     surfImpl->vDrawCommands.clear();
 
     // set render target
-    // if (surfImpl->twLastRenderTarget != desc.dstTexture) [[likely]]
+    // if (surfImpl->twLastRenderTarget != desc.rtColorOutput) [[likely]]
     // {
     //     auto stgTextures = std::array{
-    //         std::make_pair(0u, desc.dstTexture),
+    //         std::make_pair(0u, desc.rtColorOutput),
     //     };
     //     PushResourceDescriptorsDesc pushResDesc = {
     //         .storageTextures = std::span(stgTextures),
@@ -97,23 +97,24 @@ void SurfaceCommandBuffer::DrawSurface(const DrawSurfaceDesc& desc)
     //     };
     //     surfImpl->pDevice->PushResourceDescriptors(pushResDesc);
 
-    //     surfImpl->twLastRenderTarget = desc.dstTexture;
+    //     surfImpl->twLastRenderTarget = desc.rtColorOutput;
     // }
 
     // set width & height
     *(surfImpl->surfaceData) = { static_cast<uint32_t>(desc.renderArea.w), static_cast<uint32_t>(desc.renderArea.h), drawCmdCount, (uint32_t)(surfImpl->bLayouts.size() / sizeof(LayoutStorage)) };
 
-    auto allocs = std::array<PushAllocationBinding, 8>
-    {
+    std::array<std::byte, sizeof(PushAllocationBinding) * 8> buffer;
+    std::pmr::monotonic_buffer_resource pool{ buffer.data(), buffer.size() };
+    auto allocs = std::pmr::vector<PushAllocationBinding>{ {
         surfImpl->surfaceData.getView(),
-            surfImpl->vScratchTransforms.getView(),
-            surfImpl->vScratchInvTransforms.getView(),
-            surfImpl->bDrawCommands.getView(),
-            surfImpl->bLayouts.getView(),
-            surfImpl->bImplicitGeometry.getView(),
-            surfImpl->bGlyphGeometry.getView(),
-            surfImpl->bSolidColorBrush.getView(),
-    };
+        surfImpl->vScratchTransforms.getView(),
+        surfImpl->vScratchInvTransforms.getView(),
+        surfImpl->bDrawCommands.getView(),
+        surfImpl->bLayouts.getView(),
+        surfImpl->bImplicitGeometry.getView(),
+        surfImpl->bGlyphGeometry.getView(),
+        surfImpl->bSolidColorBrush.getView(),
+    }, &pool };
 
     BarrierDesc bCompVert[] = { {
         .srcAccess = PipelineAccess::Write,
@@ -123,17 +124,17 @@ void SurfaceCommandBuffer::DrawSurface(const DrawSurfaceDesc& desc)
     }, };
 
     AttachmentDesc colorAttachment[2] = { {
-        .renderTarget = desc.dstTexture,
-        .loadOp = LoadOp::Load,
+        .renderTarget = desc.rtColorOutput,
+        .loadOp = desc.rtLoadOp,
         .blendMode = BlendMode::StandardAlphaBlending,
     },
     {
-        .renderTarget = desc.dstPickTexture,
+        .renderTarget = desc.rtPick,
         .loadOp = LoadOp::Load,
         .blendMode = BlendMode::None, // why you want to blend??? it makes no sense
     } };
     AttachmentDesc depthAttachment = {
-        .renderTarget = desc.dstDepthTexture,
+        .renderTarget = desc.rtDepth,
         .loadOp = LoadOp::Clear,
     };
 
@@ -164,7 +165,7 @@ void SurfaceCommandBuffer::applyAnimations()
 {
     auto surfImpl = surfPtr->impl;
     std::scoped_lock lock(surfImpl->m_animationMutex);
-    
+
     constexpr auto epsilon = 1e-6f;
     auto currentTime = std::chrono::steady_clock::now();
 

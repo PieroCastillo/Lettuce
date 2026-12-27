@@ -55,7 +55,7 @@ void draw2dScene(CommandBuffer& lcmd, TextureView frame, uint32_t fbWidth, uint3
     cmd.Draw(2, roundRect, yellowBrush, roundRectLayout);
     for (auto baseLayout : textBaseLayouts)
         cmd.Draw(1, textGlyphs, whiteBrush, baseLayout);
-    cmd.DrawSurface({ frame, tDepthTarget, tPickTarget, { 0, 0, fbWidth, fbHeight } });
+    cmd.DrawSurface({ frame, tDepthTarget, tPickTarget, { 0, 0, fbWidth, fbHeight }, LoadOp::Clear });
 }
 
 void create2dResources()

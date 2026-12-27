@@ -99,10 +99,11 @@ namespace Lettuce::Quimera
 
     struct DrawSurfaceDesc
     {
-        TextureView dstTexture;
-        TextureView dstDepthTexture;
-        TextureView dstPickTexture; // FORMAT: Atomic_R32_UInt
+        TextureView rtColorOutput;
+        TextureView rtDepth;
+        TextureView rtPick; // FORMAT: Atomic_R32_UInt
         Extend renderArea;
+        LoadOp rtLoadOp;
     };
 
     struct SurfaceDesc
