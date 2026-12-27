@@ -48,8 +48,8 @@ auto GlyphLoader::ShapeText(Surface* surface, Font fontHandle, std::string_view 
         // save values as raw bits
         res[i] = Glyph{
             .font = fontHandle,
-            .offsetX = std::bit_cast<uint32_t>(cursorX + (pos.x_offset * invFontScale)),
-            .offsetY = std::bit_cast<uint32_t>(cursorY + (pos.y_offset * invFontScale)),
+            .offsetX = cursorX + (pos.x_offset * invFontScale),
+            .offsetY = cursorY + (pos.y_offset * invFontScale),
             .glyphID = glyphInfo[i].codepoint,
         };
         cursorX += pos.x_advance * invFontScale;

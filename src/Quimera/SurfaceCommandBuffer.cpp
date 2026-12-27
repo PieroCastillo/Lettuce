@@ -53,8 +53,8 @@ void SurfaceCommandBuffer::Draw(uint32_t zOrder, std::span<const Glyph> text, Br
         auto glyphInstanceIdx = (uint32_t)surfImpl->vGlyphInstances.size();
         auto instance = GlyphInstanceStorage {
             .glyphIdx = fontInfo.glyphIdxDataMap[glyph.glyphID].storageIdx,
-            .offsetX = std::bit_cast<float>(glyph.offsetX),
-            .offsetY = std::bit_cast<float>(glyph.offsetY),
+            .offsetX = glyph.offsetX,
+            .offsetY = glyph.offsetY,
         };
         surfImpl->vGlyphInstances.push_back(instance);
 
