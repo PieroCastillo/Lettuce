@@ -75,6 +75,7 @@ namespace Lettuce::Foundations
         }
 
         auto size() const noexcept -> uint32_t { return m_capacity * elementSize; }
+        auto data() const noexcept -> HostAddress { return m_addr; }
         auto getView() const noexcept -> MemoryView { return m_memory; }
         uint32_t push_back(const T& value);
         void Free(uint32_t index);
