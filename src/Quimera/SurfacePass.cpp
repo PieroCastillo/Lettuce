@@ -1,0 +1,120 @@
+// standard headers
+#include <algorithm>
+#include <array>
+#include <cstring>
+#include <memory>
+#include <memory_resource>
+#include <ranges>
+#include <span>
+#include <vector>
+
+// project headers
+#include "Lettuce/helper.hpp"
+#include "Lettuce/Core/common.hpp"
+#include "Lettuce/Core/api.hpp"
+#include "Lettuce/Quimera/SurfaceImpl.hpp"
+#include "Lettuce/Quimera/api.hpp"
+#include "Lettuce/Quimera/properties.hpp"
+
+using namespace Lettuce::Quimera;
+using namespace Lettuce::Core;
+
+void SurfacePass::Record(CommandBuffer& cmd, const SurfacePassRecordDesc& desc)
+{
+    auto* surfImpl = surfPtr->impl;
+
+    // sort commands by depth
+    auto& drawCmds = surfImpl->vDrawCommands;
+    std::ranges::stable_sort(drawCmds, std::ranges::greater{}, &DrawCommand::zOrder);
+    auto drawCmdCount = (uint32_t)drawCmds.size();
+
+    auto& glyphInstances = surfImpl->vGlyphInstances;
+
+    // avoid UB
+    if (drawCmds.size() >= surfImpl->bDrawCommands.capacity())
+        return;
+
+    // copy commands
+    memcpy(surfImpl->bDrawCommands.data(), drawCmds.data(), drawCmds.size() * sizeof(DrawCommand));
+    memcpy(surfImpl->bGlyphInstance.data(), glyphInstances.data(), glyphInstances.size() * sizeof(GlyphInstanceStorage));
+
+    // clear immediate render info for the next frame
+    surfImpl->vDrawCommands.clear();
+    surfImpl->vGlyphInstances.clear();
+
+    // set render target
+    // if (surfImpl->twLastRenderTarget != desc.rtColorOutput) [[likely]]
+    // {
+    //     auto stgTextures = std::array{
+    //         std::make_pair(0u, desc.rtColorOutput),
+    //     };
+    //     PushResourceDescriptorsDesc pushResDesc = {
+    //         .storageTextures = std::span(stgTextures),
+    //         .descriptorTable = surfImpl->dtSurface,
+    //     };
+    //     surfImpl->pDevice->PushResourceDescriptors(pushResDesc);
+
+    //     surfImpl->twLastRenderTarget = desc.rtColorOutput;
+    // }
+
+    // set width & height
+    *(surfImpl->surfaceData) = { static_cast<uint32_t>(desc.renderArea.w), static_cast<uint32_t>(desc.renderArea.h), drawCmdCount, (uint32_t)(surfImpl->bLayouts.size() / sizeof(TransformStorage)) };
+
+    std::array<std::byte, sizeof(PushAllocationBinding) * 9> buffer;
+    std::pmr::monotonic_buffer_resource pool{ buffer.data(), buffer.size() };
+    auto allocs = std::pmr::vector<PushAllocationBinding>{ {
+        surfImpl->surfaceData.getView(),
+        surfImpl->vScratchTransforms.getView(),
+        surfImpl->vScratchInvTransforms.getView(),
+        surfImpl->bDrawCommands.getView(),
+        surfImpl->bGlyphInstance.getView(),
+        surfImpl->bLayouts.getView(),
+        surfImpl->bImplicitGeometry.getView(),
+        surfImpl->bGlyphGeometry.getView(),
+        surfImpl->bSolidColorBrush.getView(),
+    }, &pool };
+
+    BarrierDesc bCompVert[] = { {
+        .srcAccess = PipelineAccess::Write,
+        .srcStage = PipelineStage::ComputeShader,
+        .dstAccess = PipelineAccess::Read,
+        .dstStage = PipelineStage::VertexShader,
+    }, };
+
+    AttachmentDesc colorAttachment[2] = { {
+        .renderTarget = desc.rtColorOutput,
+        .loadOp = desc.rtLoadOp,
+        .blendMode = BlendMode::StandardAlphaBlending,
+    },
+    {
+        .renderTarget = desc.rtPick,
+        .loadOp = LoadOp::Load,
+        .blendMode = BlendMode::None, // why you want to blend??? it makes no sense
+    } };
+    AttachmentDesc depthAttachment = {
+        .renderTarget = desc.rtDepth,
+        .loadOp = LoadOp::Clear,
+    };
+
+    RenderPassDesc renderPassDesc = {
+        .width = desc.renderArea.w,
+        .height = desc.renderArea.h,
+        .colorAttachments = std::span(colorAttachment),
+        .depthStencilAttachment = depthAttachment,
+        .presentAttachmentIdx = 0,
+    };
+
+    // cmd->BindDescriptorTable(surfImpl->dtSurface, PipelineBindPoint::Compute);
+    // cmd->BindPipeline(surfImpl->pPreprocess);
+    // cmd->PushAllocations({ allocs, surfImpl->dtSurface });
+    // cmd->Dispatch(((drawCmdCount + 31) / 32), 1, 1);
+
+    // cmd->Barrier(bCompVert);
+
+    cmd.BeginRendering(renderPassDesc);
+    cmd.BindDescriptorTable(surfImpl->dtSurface, PipelineBindPoint::Graphics);
+    cmd.BindPipeline(surfImpl->pRasterCommands);
+    cmd.PushAllocations({ allocs, surfImpl->dtSurface });
+    cmd.Draw(6, drawCmdCount);
+    cmd.EndRendering();
+}

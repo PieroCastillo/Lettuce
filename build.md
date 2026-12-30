@@ -20,3 +20,11 @@ For debug you can use:
 ```cmd
 xmake f --mode=debug --san=asan
 ```
+
+## Step 3 (optional)
+If Vulkan-headers are not updated, you can use:
+```cmd
+xmake repo --add piero-xmake-repo https://github.com/PieroCastillo/xmake-repo.git
+xmake repo -u
+xmake q -y --upgrade
+```

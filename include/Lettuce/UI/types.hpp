@@ -94,7 +94,7 @@ namespace Lettuce::UI
         std::move_only_function<void(Lettuce::Quimera::Surface&, ControlInstance&)> reset = [](Lettuce::Quimera::Surface&, ControlInstance&) {};
         std::move_only_function<bool(LayoutContext&)> layout = [](LayoutContext&) { return true; };
         std::move_only_function<void(ControlInstance&, const InputState&)> update = [](ControlInstance&, const InputState&) {};
-        std::move_only_function<void(ControlInstance&, Lettuce::Quimera::SurfaceCommandBuffer&)> render = [](ControlInstance&, Lettuce::Quimera::SurfaceCommandBuffer&) {};
+        std::move_only_function<void(ControlInstance&, Lettuce::Quimera::Surface&)> render = [](ControlInstance&, Lettuce::Quimera::Surface&) {};
         /* used for: render data, custom control data, etc*/
         std::any controlData;
     };

@@ -23,9 +23,12 @@ GLFWwindow* window;
 
 uint32_t width = 1366;
 uint32_t height = 768;
+uint32_t oldFbWidth = width;
+uint32_t oldFbHeight = height;
 
 std::unique_ptr<Device> device;
 std::unique_ptr<Surface> surface;
+std::unique_ptr<SurfacePass> surfacePass;
 
 Swapchain swapchain;
 CommandAllocator cmdAlloc;
@@ -47,15 +50,13 @@ std::vector<Layout> textBaseLayouts;
 Brush whiteBrush;
 std::vector<Glyph> textGlyphs;
 
-void draw2dScene(CommandBuffer& lcmd, TextureView frame, uint32_t fbWidth, uint32_t fbHeight)
+void draw2dScene(uint32_t fbWidth, uint32_t fbHeight)
 {
-    auto cmd = SurfaceCommandBuffer(*surface, lcmd);
-    cmd.Draw(4, square, blueBrush, squareLayout);
-    cmd.Draw(3, circle, redBrush, circleLayout);
-    cmd.Draw(2, roundRect, yellowBrush, roundRectLayout);
+    surface->EmitDraw(4, square, blueBrush, squareLayout);
+    surface->EmitDraw(3, circle, redBrush, circleLayout);
+    surface->EmitDraw(2, roundRect, yellowBrush, roundRectLayout);
     for (auto baseLayout : textBaseLayouts)
-        cmd.Draw(1, textGlyphs, whiteBrush, baseLayout);
-    cmd.DrawSurface({ frame, tDepthTarget, tPickTarget, { 0, 0, fbWidth, fbHeight } });
+        surface->EmitDraw(1, textGlyphs, whiteBrush, baseLayout);
 }
 
 void create2dResources()
@@ -145,8 +146,6 @@ void cleanup2dResources()
     surface->Destroy(fontFiraCode);
 }
 
-uint32_t oldFbWidth = width;
-uint32_t oldFbHeight = height;
 void mainLoop()
 {
     while (!glfwWindowShouldClose(window))
@@ -170,7 +169,7 @@ void mainLoop()
                 .width = width,
                 .height = height,
                 .type = RenderTargetType::Depth_D32,
-                .defaultClearValue = DepthStencilClear {1.0f, 0},
+                .defaultClearValue = DepthStencilClear{ 1.0f, 0 },
             };
             tDepthTarget = device->CreateTextureView(depthDesc);
 
@@ -189,23 +188,20 @@ void mainLoop()
             oldFbHeight = fbSize.height;
         }
 
+        draw2dScene(fbSize.width, fbSize.height);
+
         device->Reset(cmdAlloc);
         auto frame = device->GetCurrentRenderTarget(swapchain);
         auto cmd = device->AllocateCommandBuffer(cmdAlloc);
 
-        BarrierDesc bClearColor = {
-            PipelineAccess::Write,
-            PipelineStage::Clear,
-            PipelineAccess::Write,
-            PipelineStage::ColorAttachmentOutput,
+        SurfacePassRecordDesc record2d = {
+            .rtColorOutput = frame,
+            .rtDepth = tDepthTarget,
+            .rtPick = tPickTarget,
+            .renderArea = { 0, 0, fbSize.width, fbSize.height },
+            .rtLoadOp = LoadOp::Clear,
         };
-
-        // auto color = ColorClear{ 0.498, 0.498, 0.498, 1.0 };
-        // cmd.ClearTexture({ frame, color,0, 1, 0, 1 });
-
-        // cmd.Barrier({ bClearColor });
-
-        draw2dScene(cmd, frame, fbSize.width, fbSize.height);
+        surfacePass->Record(cmd, record2d);
 
         std::array<std::span<CommandBuffer>, 1> cmds = { std::span(&cmd, 1) };
 
@@ -246,6 +242,7 @@ void initLettuce()
     SurfaceDesc surfaceCI = {
         .device = *device,
         .maxImplicitGeometries = 10000,
+        .maxGlyphInstances = 10000,
         .maxBrushes = 10000,
         .maxDrawCommands = 10000,
         .colorOutputFormat = device->GetRenderTargetFormat(swapchain),
@@ -261,7 +258,7 @@ void initLettuce()
         .width = width,
         .height = height,
         .type = RenderTargetType::Depth_D32,
-        .defaultClearValue = DepthStencilClear {1.0f, 0},
+        .defaultClearValue = DepthStencilClear{ 1.0f, 0 },
     };
     tDepthTarget = device->CreateTextureView(depthDesc);
 
@@ -272,6 +269,8 @@ void initLettuce()
         .defaultClearValue = ColorClear{},
     };
     tPickTarget = device->CreateTextureView(pickDesc);
+
+    surfacePass = std::make_unique<SurfacePass>(*surface);
 }
 
 void cleanupLettuce()

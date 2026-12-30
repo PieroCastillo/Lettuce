@@ -41,7 +41,7 @@ namespace Lettuce::UI::Controls::Primitives
         virtual void Reset(Surface&, ControlInstance&) {};
         virtual auto Layout(LayoutContext&) -> bool { return true; };
         virtual void Update(ControlInstance&, const InputState&) {};
-        virtual void Render(ControlInstance&, SurfaceCommandBuffer&) {};
+        virtual void Render(ControlInstance&, Surface&) {};
     };
 
     template<typename T>

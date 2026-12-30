@@ -9,6 +9,7 @@
 // project headers
 #include "Lettuce/helper.hpp"
 #include "Lettuce/Core/api.hpp"
+#include "Lettuce/Foundations/api.hpp"
 #include "Lettuce/Quimera/SurfaceImpl.hpp"
 #include "Lettuce/Quimera/api.hpp"
 
@@ -18,32 +19,26 @@ using namespace Lettuce::Core;
 void SurfaceImpl::Create(const SurfaceDesc& desc)
 {
     pDevice = &desc.device;
-    m_startTime = std::chrono::steady_clock::now();
 
-    std::vector<uint32_t> shadersBuffer;
-    auto path = std::string("./shaders/Quimera/comp.surface.spv");
-    auto shadersFile = std::ifstream(path, std::ios::ate | std::ios::binary);
-    if (!shadersFile) throw std::runtime_error(path + " does not exist");
-    auto fileSize = (uint32_t)shadersFile.tellg();
-    shadersBuffer.resize(fileSize / sizeof(uint32_t));
-    shadersFile.seekg(0);
-    shadersFile.read((char*)shadersBuffer.data(), fileSize);
-
-    // initialize buffers / memory views
+    // initialize vectors and Gpu buffers
     surfaceData = GpuUniquePtr<SurfaceData>(desc.device);
+    vDrawCommands.reserve(desc.maxDrawCommands);
+    vGlyphInstances.reserve(desc.maxGlyphInstances);
     // same count as layouts
     vScratchTransforms = GpuStorageVector<float3x3>(desc.device, desc.maxDrawCommands);
     vScratchInvTransforms = GpuStorageVector<float3x3>(desc.device, desc.maxDrawCommands);
 
     bDrawCommands = GpuMappedVector<DrawCommand>(*pDevice, desc.maxDrawCommands);
-    bLayouts = GpuPoolAllocator<LayoutStorage>(*pDevice, desc.maxDrawCommands);
+    bGlyphInstance = GpuMappedVector<GlyphInstanceStorage>(*pDevice, desc.maxGlyphInstances);
+    bLayouts = GpuPoolAllocator<TransformStorage>(*pDevice, desc.maxDrawCommands);
     bImplicitGeometry = GpuPoolAllocator<ImplicitGeometryStorage>(*pDevice, desc.maxImplicitGeometries);
-    bGlyphGeometry = GpuPoolAllocator<GlyphGeometryStorage>(*pDevice, desc.maxImplicitGeometries);
+    bGlyphGeometry = GpuPoolAllocator<GlyphGeometryStorage>(*pDevice, desc.maxGlyphInstances);
     bSolidColorBrush = GpuPoolAllocator<SolidColorBrushStorage>(*pDevice, desc.maxBrushes);
 
     dtSurface = pDevice->CreateDescriptorTable({ 10000, 10, 10000 });
 
-    auto shaderBin = pDevice->CreateShader({ shadersBuffer });
+    auto path = std::string("./shaders/Quimera/comp.surface.spv");
+    auto shaderBin = Lettuce::Foundations::Loader::LoadSpirv(pDevice, path);
 
     // pPreprocess = pDevice->CreatePipeline({ "preprocessMain", shaderBin, dtSurface });
 
@@ -100,6 +95,7 @@ void SurfaceImpl::Destroy()
 
     bSolidColorBrush.reset();
     bGlyphGeometry.reset();
+    bGlyphInstance.reset();
     bImplicitGeometry.reset();
     bLayouts.reset();
     bDrawCommands.reset();

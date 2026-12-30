@@ -24,7 +24,7 @@ namespace Lettuce::UI::Controls
         void Reset(Surface&, ControlInstance&) override;
         auto Layout(LayoutContext&) -> bool override;
         void Update(ControlInstance&, const InputState&) override;
-        void Render(ControlInstance&, SurfaceCommandBuffer&) override;
+        void Render(ControlInstance&, Surface&) override;
     };
 
     struct Button : public Primitives::Control
@@ -36,7 +36,7 @@ namespace Lettuce::UI::Controls
         void Reset(Surface&, ControlInstance&) override;
         auto Layout(LayoutContext&) -> bool override;
         void Update(ControlInstance&, const InputState&) override;
-        void Render(ControlInstance&, SurfaceCommandBuffer&) override;
+        void Render(ControlInstance&, Surface&) override;
     };
 
     struct StackView : public Primitives::ViewControl
@@ -46,7 +46,7 @@ namespace Lettuce::UI::Controls
         void Reset(Surface&, ControlInstance&) override;
         auto Layout(LayoutContext&) -> bool override;
         void Update(ControlInstance&, const InputState&) override;
-        void Render(ControlInstance&, SurfaceCommandBuffer&) override;
+        void Render(ControlInstance&, Surface&) override;
     };
 
     struct Menu : public Primitives::SelectingItemControl
@@ -55,7 +55,7 @@ namespace Lettuce::UI::Controls
         void Reset(Surface&, ControlInstance&) override;
         auto Layout(LayoutContext&) -> bool override;
         void Update(ControlInstance&, const InputState&) override;
-        void Render(ControlInstance&, SurfaceCommandBuffer&) override;
+        void Render(ControlInstance&, Surface&) override;
         void Select(uint32_t index) override;
     };
 };

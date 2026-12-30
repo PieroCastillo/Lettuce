@@ -58,7 +58,7 @@ void Controls::Button::Update(ControlInstance&, const InputState&)
 
 }
 
-void Controls::Button::Render(ControlInstance& instance, SurfaceCommandBuffer& surf)
+void Controls::Button::Render(ControlInstance& instance, Surface& surf)
 {
     
 }

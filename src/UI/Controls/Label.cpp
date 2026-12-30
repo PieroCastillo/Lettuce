@@ -27,7 +27,7 @@ void Controls::Label::Update(ControlInstance&, const InputState&)
 
 }
 
-void Controls::Label::Render(ControlInstance&, SurfaceCommandBuffer&)
+void Controls::Label::Render(ControlInstance&, Surface&)
 {
 
 }

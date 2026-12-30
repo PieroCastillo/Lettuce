@@ -79,7 +79,10 @@ namespace Lettuce::Foundations
 
         void reset()
         {
-            if (m_device && m_memView.generation != 0)
+            if(!m_device)
+                return;
+
+            if (m_memView.generation == 0)
                 return;
 
             m_device->Destroy(m_memView);

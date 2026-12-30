@@ -75,9 +75,11 @@ namespace Lettuce::Foundations
         }
 
         auto size() const noexcept -> uint32_t { return m_capacity * elementSize; }
+        auto data() const noexcept -> HostAddress { return m_addr; }
         auto getView() const noexcept -> MemoryView { return m_memory; }
-        uint32_t Push(const T& value);
+        uint32_t push_back(const T& value);
         void Free(uint32_t index);
+        void clear();
         void reset();
     };
 
@@ -88,8 +90,9 @@ namespace Lettuce::Foundations
     }
 
     template<GpuElement T>
-    uint32_t GpuPoolAllocator<T>::Push(const T& value)
+    uint32_t GpuPoolAllocator<T>::push_back(const T& value)
     {
+        DebugAssert(!m_freeIndices.empty() || m_offset < m_capacity, "GpuPoolAllocator capacity exceeded");
         uint32_t index;
 
         if (!m_freeIndices.empty())
@@ -109,8 +112,16 @@ namespace Lettuce::Foundations
     template<GpuElement T>
     void GpuPoolAllocator<T>::Free(uint32_t index)
     {
+        DebugAssert(index < m_offset, "Invalid allocation index");
         reinterpret_cast<T*>(m_addr)[index] = {};
         m_freeIndices.push_back(index);
+    }
+
+    template<GpuElement T>
+    void GpuPoolAllocator<T>::clear()
+    {
+        m_freeIndices.clear();
+        m_offset = 0;
     }
 
     template<GpuElement T>

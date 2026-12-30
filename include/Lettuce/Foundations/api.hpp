@@ -13,4 +13,6 @@ Created by @PieroCastillo on 2026-07-30
 #include "GpuUploadVector.hpp"
 
 #include "GpuPoolAllocator.hpp"
+
+#include "Loader.hpp"
 #endif // LETTUCE_FOUNDATIONS_API_HPP

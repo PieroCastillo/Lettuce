@@ -16,6 +16,14 @@ namespace Lettuce::Quimera
         float ctl, ctr, cbl, cbr; // corners
     };
 
+    struct GlyphInstanceStorage
+    {
+        uint32_t glyphIdx;
+        float offsetX;
+        float offsetY;
+        float reserved;
+    };
+
     struct GlyphGeometryStorage
     {
         uint32_t descriptorIdx;
@@ -31,7 +39,7 @@ namespace Lettuce::Quimera
         float4 color;
     };
 
-    struct LayoutStorage
+    struct TransformStorage
     {
         float2 position;
         float2 scale;
