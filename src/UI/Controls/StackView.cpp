@@ -34,7 +34,7 @@ void StackView::Update(ControlInstance& instance, const InputState& input)
 
 }
 
-void StackView::Render(ControlInstance& instance, SurfaceCommandBuffer& scmd)
+void StackView::Render(ControlInstance& instance, Surface& scmd)
 {
 
 }

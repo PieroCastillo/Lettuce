@@ -16,35 +16,21 @@ using namespace Lettuce::Core;
 
 namespace Lettuce::Quimera
 {
+    struct LayoutTag {};
     struct GeometryTag {};
     struct FontTag {};
     struct BrushTag {};
     struct LightTag {};
-    struct LayoutTag {};
-    struct AnimationTag {};
 
+    using Layout = Handle<LayoutTag>;
     using Geometry = Handle<GeometryTag>;
     using Font = Handle<FontTag>;
     using Brush = Handle<BrushTag>;
     using Light = Handle<LightTag>;
-    using Layout = Handle<LayoutTag>;
-    using Animation = Handle<AnimationTag>;
 
     struct Size { float w, h; };
     struct Rect { float x, y, w, h; };
     struct Extend { uint32_t x, y, w, h; };
-
-    enum class SolidColorBrushProperties
-    {
-        Color,
-    };
-
-    enum class ImplicitGeometryProperties
-    {
-        Width, Height,
-        LeftTop, LeftBottom,
-        RightTop, RightBottom,
-    };
 
     enum class LayoutProperties
     {
@@ -55,22 +41,17 @@ namespace Lettuce::Quimera
         Rotation,
     };
 
-    struct SolidColorBrushDesc
+    enum class ImplicitGeometryProperties
     {
-        float4 color;
+        LeftTop,
+        LeftBottom,
+        RightTop,
+        RightBottom,
     };
 
-    struct ImplicitGeometryDesc
+    enum class SolidColorBrushProperties
     {
-        float leftTopCornerRadious;
-        float leftBottomCornerRadious;
-        float rightTopCornerRadious;
-        float rightBottomCornerRadious;
-    };
-
-    struct FontDesc
-    {
-        std::span<const uint8_t> fontData;
+        Color,
     };
 
     struct LayoutDesc
@@ -81,13 +62,25 @@ namespace Lettuce::Quimera
         float2 anchorPoint;
         float rotation;
     };
-
-    struct NaturalMotionAnimationDesc
+    
+    struct ImplicitGeometryDesc
     {
-        float mass;
-        float stiffness;
-        float dumping;
+        float leftTopCornerRadious;
+        float leftBottomCornerRadious;
+        float rightTopCornerRadious;
+        float rightBottomCornerRadious;
     };
+    
+    struct SolidColorBrushDesc
+    {
+        float4 color;
+    };
+
+    struct FontDesc
+    {
+        std::span<const uint8_t> fontData;
+    };
+
     
     struct Glyph
     {
@@ -97,7 +90,17 @@ namespace Lettuce::Quimera
         uint32_t glyphID;
     };
 
-    struct DrawSurfaceDesc
+    struct SurfaceDesc
+    {
+        Device& device;
+        uint32_t maxImplicitGeometries;
+        uint32_t maxGlyphInstances;
+        uint32_t maxBrushes;
+        uint32_t maxDrawCommands;
+        Format colorOutputFormat;
+    };
+
+    struct SurfacePassRecordDesc
     {
         TextureView rtColorOutput;
         TextureView rtDepth;
@@ -106,24 +109,12 @@ namespace Lettuce::Quimera
         LoadOp rtLoadOp;
     };
 
-    struct SurfaceDesc
-    {
-        Device& device;
-
-        uint32_t maxAnimations;
-        uint32_t maxImplicitGeometries;
-        uint32_t maxGlyphInstances;
-        uint32_t maxBrushes;
-        uint32_t maxDrawCommands;
-        Format colorOutputFormat;
-    };
-
     struct SurfaceImpl;
-    struct SurfaceCommandBuffer;
+    struct SurfacePass;
     struct Surface
     {
     private:
-        friend class SurfaceCommandBuffer;
+        friend class SurfacePass;
         SurfaceImpl* impl = nullptr;
     public:
         Surface() noexcept = default;
@@ -141,7 +132,6 @@ namespace Lettuce::Quimera
         void Destroy() noexcept;
         [[nodiscard]] bool IsValid() const noexcept { return impl != nullptr; }
 
-        auto CreateAnimation(const NaturalMotionAnimationDesc&) -> Animation;
         auto CreateGeometry(const ImplicitGeometryDesc&) -> Geometry;
         auto CreateFont(const FontDesc&) -> Font;
         auto CreateBrush(const SolidColorBrushDesc&) -> Brush;
@@ -151,26 +141,24 @@ namespace Lettuce::Quimera
    
         void LoadGlyphs(CommandAllocator copyCmdAlloc, Font font, std::span<const uint32_t> glyphIDs);
 
-        void SetChange(Layout obj, LayoutProperties prop, float4 target, std::optional<Animation> animation);
-        void SetChange(Geometry obj, ImplicitGeometryProperties prop, float4 target, std::optional<Animation> animation);
-        void SetChange(Brush obj, SolidColorBrushProperties prop, float4 target, std::optional<Animation> animation);
+        void Update(Layout obj, LayoutProperties prop, float4 target);
+        void Update(Geometry obj, ImplicitGeometryProperties prop, float4 target);
+        void Update(Brush obj, SolidColorBrushProperties prop, float4 target);
+
+        void EmitDraw(uint32_t zOrder, Geometry geometry, Brush brush, Layout layout);
+        void EmitDraw(uint32_t zOrder, std::span<const Glyph> text, Brush brush, Layout baseLayout);
 
         [[nodiscard]] auto GetImplementation() noexcept -> SurfaceImpl* { return impl; }
     };
 
-    struct SurfaceCommandBuffer
+    struct SurfacePass
     {
     private:
-        CommandBuffer* cmd;
         Surface* surfPtr;
-
-        void applyAnimations();
     public:
-        explicit SurfaceCommandBuffer(Surface& surface, CommandBuffer& commandBuffer) : surfPtr(&surface), cmd(&commandBuffer) {}
+        explicit SurfacePass(Surface& surface) : surfPtr(&surface) {}
 
-        void Draw(uint32_t zOrder, Geometry geometry, Brush brush, Layout layout);
-        void Draw(uint32_t zOrder, std::span<const Glyph> text, Brush brush, Layout baseLayout);
-        void DrawSurface(const DrawSurfaceDesc&);
+        void Record(CommandBuffer&, const SurfacePassRecordDesc&);
     };
 };
 #endif // LETTUCE_QUIMERA_API_HPP

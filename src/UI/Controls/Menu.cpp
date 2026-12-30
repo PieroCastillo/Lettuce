@@ -29,7 +29,7 @@ void Menu::Update(ControlInstance&, const InputState&)
 
 }
 
-void Menu::Render(ControlInstance&, SurfaceCommandBuffer&)
+void Menu::Render(ControlInstance&, Surface&)
 {
 
 }
