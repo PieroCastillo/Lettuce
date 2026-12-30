@@ -50,8 +50,40 @@ std::vector<Layout> textBaseLayouts;
 Brush whiteBrush;
 std::vector<Glyph> textGlyphs;
 
+
 void draw2dScene(uint32_t fbWidth, uint32_t fbHeight)
 {
+    static const auto startTime = Clock::now();
+
+    const float t = std::chrono::duration<float>(Clock::now() - startTime).count();
+
+    const float w = static_cast<float>(fbWidth);
+    const float h = static_cast<float>(fbHeight);
+
+    // Update phase
+    surface->Update(squareLayout, LayoutProperties::Position, { w * 0.5f + 180.0f * Sine(t * 1.2f), h * 0.3f, 0, 0 });
+    surface->Update(circleLayout, LayoutProperties::Position, { w * 0.5f, h * 0.5f + 100.0f * Sine(t * 1.5f), 0, 0 });
+    surface->Update(roundRectLayout, LayoutProperties::Position, { w * 0.5f + 120.0f * Sine(t * 0.8f), h * 0.7f, 0, 0 });
+
+    surface->Update(redBrush, SolidColorBrushProperties::Color, Lerp(float4{ 0.1f, 0.3f, 1.0f, 1.0f }, float4{ 1.0f, 0.2f, 0.1f, 1.0f }, NormalizeSine(t * 0.7f)));
+
+    for (size_t i = 0; i < textBaseLayouts.size(); ++i)
+    {
+        const float offset = static_cast<float>(i) * 0.4f;
+
+        auto offX = 40.0f + 30.0f * Sine(t + offset);
+        auto offY = 50.0f + static_cast<float>(i) * 35.0f;
+        surface->Update(textBaseLayouts[i], LayoutProperties::Position, { offX, offY,0, 0 });
+    }
+
+    // Draw phase
+    surface->EmitDraw(4, square, blueBrush, squareLayout);
+    surface->EmitDraw(3, circle, redBrush, circleLayout);
+    surface->EmitDraw(2, roundRect, yellowBrush, roundRectLayout);
+
+    for (const auto& layout : textBaseLayouts)
+        surface->EmitDraw(1, textGlyphs, whiteBrush, layout);
+
     surface->EmitDraw(4, square, blueBrush, squareLayout);
     surface->EmitDraw(3, circle, redBrush, circleLayout);
     surface->EmitDraw(2, roundRect, yellowBrush, roundRectLayout);

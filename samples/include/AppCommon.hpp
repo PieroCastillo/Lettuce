@@ -4,6 +4,10 @@ Created by @PieroCastillo on 2026-09-03
 #ifndef SAMPLES_APP_COMMON_HPP
 #define SAMPLES_APP_COMMON_HPP
 
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <numbers>
 #include <print>
 #include <iostream>
 #include "Lettuce/Lettuce.hpp"
@@ -19,6 +23,14 @@ Created by @PieroCastillo on 2026-09-03
 #include <wayland-client.h>
 #endif
 #include "GLFW/glfw3native.h"
+
+using Clock = std::chrono::steady_clock;
+constexpr float PI = std::numbers::pi_v<float>;
+
+float Sine(float t) { return std::sin(t); }
+float Lerp(float a, float b, float t) { return a + (b - a) * t; }
+float4 Lerp(float4 a, float4 b, float t) { return a + (b - a) * t; }
+float NormalizeSine(float t) { return (Sine(t) + 1.0f) * 0.5f; }
 
 auto GetSwapchainDesc(GLFWwindow* window) -> Lettuce::Core::SwapchainDesc
 {
