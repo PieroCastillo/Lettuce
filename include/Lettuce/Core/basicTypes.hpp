@@ -25,6 +25,18 @@ namespace Lettuce::Core
         uint32_t index = 0;
         uint32_t generation = 0;
 
+        constexpr Handle() noexcept = default;
+        constexpr Handle(uint32_t index, uint32_t generation) noexcept :
+            index(index),
+            generation(generation)
+        {
+        }
+        constexpr explicit Handle(uint64_t value) noexcept :
+            index(static_cast<uint32_t>(value)),
+            generation(static_cast<uint32_t>(value >> 32))
+        {
+        }
+
         static constexpr Handle<Tag> Null() noexcept {
             return {};
         }
