@@ -69,9 +69,9 @@ VSOutput vertMain(uint vertexID: SV_VertexID, uint instanceID: SV_InstanceID)
     var layout = layouts[drawCmd.layoutIdx];
 
     uint brushHeap, geometryHeap, effectHeap;
-    bool ignoreTransform, clipped;
+    bool ignoreTransform, clipped, isStroke;
 
-    UnpackDrawCommandFlags(drawCmd.flags, geometryHeap, brushHeap, effectHeap, ignoreTransform, clipped);
+    UnpackDrawCommandFlags(drawCmd.flags, geometryHeap, brushHeap, effectHeap, isStroke, ignoreTransform, clipped);
 
     float2 corners[6] = {
         float2(-0.5, 0.5),
@@ -93,7 +93,9 @@ VSOutput vertMain(uint vertexID: SV_VertexID, uint instanceID: SV_InstanceID)
         float2(0.0, 0.0), // Top-Left     (-0.5, -0.5)
     };
     var localPos = corners[vertexID % 6];
+    var expandedPos = localPos;
     var uv = uvs[vertexID % 6];
+    var expandedUv = uv;
 
     float s, c;
     sincos(layout.rotation, s, c);
@@ -112,7 +114,8 @@ VSOutput vertMain(uint vertexID: SV_VertexID, uint instanceID: SV_InstanceID)
         var glyphSize = float2(glyph.bitmapWidth, glyph.bitmapHeight);
         var glyphOffset = float2(offsetX + glyph.bitmapLeft, offsetY - glyph.bitmapTop);
 
-        var localTextPos = (uv * glyphSize) + glyphOffset;
+        expandedUv += isStroke ? (uv - 0.5) * (2.0 * drawCmd.strokeWidth / glyphSize) : 0;
+        var localTextPos = (expandedUv * glyphSize) + glyphOffset;
 
         var local = localTextPos - layout.anchorPoint;
         local = mul(skew, local);
@@ -122,21 +125,23 @@ VSOutput vertMain(uint vertexID: SV_VertexID, uint instanceID: SV_InstanceID)
     }
     else
     {
-        var local = localPos - layout.anchorPoint;
+        expandedPos = localPos;
+        expandedPos += isStroke ? sign(localPos) * drawCmd.strokeWidth : 0;
+
+        var local = expandedPos - layout.anchorPoint;
         local = mul(skew, local);
         local = mul(rot, local);
-        local *= layout.scale;
 
         // normalized local coords to surface coords
-        surfPos = local + (0.5 * layout.scale) + layout.position;
+        surfPos = (local * layout.scale) + (0.5 * layout.scale) + layout.position;
     }
 
     // surface coords to vulkan NDC
     var clip = mul(float2x2(2 * rcp(surfaceData.width), 0, 0, 2 * rcp(surfaceData.height)), surfPos) - float2(1);
 
     VSOutput output;
-    output.localPos = localPos;
-    output.uv = uvs[vertexID % 6];
+    output.localPos = expandedPos;
+    output.uv = expandedUv;
     output.clipPos = float4(clip, drawCmd.zOrder * rcp(99999), 1);
     output.drawCommandIdx = instanceID;
 
@@ -155,9 +160,9 @@ PSOutput fragMain(VSOutput input)
     var drawCmd = drawCmds[input.drawCommandIdx];
 
     uint brushHeap, geometryHeap, effectHeap;
-    bool ignoreTransform, clipped;
+    bool ignoreTransform, clipped, isStroke;
 
-    UnpackDrawCommandFlags(drawCmd.flags, geometryHeap, brushHeap, effectHeap, ignoreTransform, clipped);
+    UnpackDrawCommandFlags(drawCmd.flags, geometryHeap, brushHeap, effectHeap, isStroke, ignoreTransform, clipped);
 
     if (brushHeap != 0)
         discard;
@@ -171,21 +176,40 @@ PSOutput fragMain(VSOutput input)
     switch (geometryHeap)
     {
     case 0:
-        if (!IntersectImplicit(input.localPos, implicitGeometries[drawCmd.geometryIdx]))
+    {
+        var sd = EvalImplicitSDF(input.localPos, implicitGeometries[drawCmd.geometryIdx]);
+        var pixelScale = length(float2(ddx(sd), ddy(sd)));
+
+        if (isStroke ? (sd < 0 || sd > drawCmd.strokeWidth * pixelScale) : (sd > 0))
             discard;
-        break;
+    }
+    break;
     case 1:
     {
         var glyphInst = glyphInstances[drawCmd.geometryIdx];
         var glyph = glyphs[glyphInst.glyphIdx];
         var sd = sampledTextures[NonUniformResourceIndex(glyph.descriptorIdx)].Sample(samplers[samplerSdfIndex], input.uv).x;
+        var pixelScale = length(float2(ddx(sd), ddy(sd)));
 
         var width = max(fwidth(sd), 1e-6) * 0.75;
-        var alpha = smoothstep(0.5 - width, 0.5 + width, sd);
+        var modAlpha = isStroke ? drawCmd.strokeWidth * pixelScale : 0;
+        var strokeThreshold = 0.5 - modAlpha;
+        var alpha = 0.0;
+        if (isStroke)
+        {
+            var outer = smoothstep(strokeThreshold - width,strokeThreshold + width,sd);
+            var inner = smoothstep(0.5 - width,0.5 + width,sd);
+
+            alpha = outer * (1.0 - inner);
+        }
+        else
+        {
+            alpha = smoothstep(0.5 - width, 0.5 + width, sd);
+        }
 
         // needs hardware color blending enable
         output.color = float4(brush.color.xyz, alpha);
-        //debug: output.color = float4(sd, sd, sd, alpha);
+        // debug: output.color = float4(sd, sd, sd, alpha);
     }
     break;
     default:

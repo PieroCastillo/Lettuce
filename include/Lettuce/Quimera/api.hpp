@@ -147,6 +147,8 @@ namespace Lettuce::Quimera
 
         void EmitDraw(uint32_t zOrder, Geometry geometry, Brush brush, Layout layout);
         void EmitDraw(uint32_t zOrder, std::span<const Glyph> text, Brush brush, Layout baseLayout);
+        void EmitDrawOutline(uint32_t zOrder, float strokeWidth, Geometry geometry, Brush brush, Layout layout);
+        void EmitDrawOutline(uint32_t zOrder, float strokeWidth, std::span<const Glyph> text, Brush brush, Layout baseLayout);
 
         [[nodiscard]] auto GetImplementation() noexcept -> SurfaceImpl* { return impl; }
     };

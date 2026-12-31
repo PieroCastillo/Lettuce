@@ -30,18 +30,19 @@ namespace Lettuce::Quimera
         uint32_t geometryIdx;
         uint32_t brushIdx;
         uint32_t zOrder;
-        // [ 1 bit (clipped) | 1 bit (ignoreTransform) | ... | 4 bit (effect heap) | 4 bit (brush heap) | 4 bit (geometry heap)]
+        // [ 1 bit (clipped) | 1 bit (ignoreTransform) |  1 bit (stroke) | ... | 4 bit (effect heap) | 4 bit (brush heap) | 4 bit (geometry heap)]
         uint32_t flags;
-        uint32_t reserved1;
-        uint32_t reserved2;
-        uint32_t reserved3;
+        float strokeWidth;
+        float reserved2;
+        float reserved3;
     };
 
-    inline uint32_t DrawCommandPackFlags(uint32_t geometryHeap, uint32_t brushHeap, uint32_t effectHeap, bool ignoreTransform, bool clipped)
+    inline uint32_t DrawCommandPackFlags(uint32_t geometryHeap, uint32_t brushHeap, uint32_t effectHeap, bool isStroke, bool ignoreTransform, bool clipped)
     {
         return (geometryHeap & 0xF) |
             ((brushHeap & 0xF) << 4) |
             ((effectHeap & 0xF) << 8) |
+            (uint32_t(isStroke) << 29) |
             (uint32_t(ignoreTransform) << 30) |
             (uint32_t(clipped) << 31);
     }

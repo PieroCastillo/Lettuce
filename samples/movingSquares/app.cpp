@@ -76,19 +76,15 @@ void draw2dScene(uint32_t fbWidth, uint32_t fbHeight)
         surface->Update(textBaseLayouts[i], LayoutProperties::Position, { offX, offY,0, 0 });
     }
 
-    // Draw phase
     surface->EmitDraw(4, square, blueBrush, squareLayout);
     surface->EmitDraw(3, circle, redBrush, circleLayout);
     surface->EmitDraw(2, roundRect, yellowBrush, roundRectLayout);
-
-    for (const auto& layout : textBaseLayouts)
-        surface->EmitDraw(1, textGlyphs, whiteBrush, layout);
-
-    surface->EmitDraw(4, square, blueBrush, squareLayout);
-    surface->EmitDraw(3, circle, redBrush, circleLayout);
-    surface->EmitDraw(2, roundRect, yellowBrush, roundRectLayout);
+    surface->EmitDrawOutline(5, 10, roundRect, redBrush, roundRectLayout);
     for (auto baseLayout : textBaseLayouts)
         surface->EmitDraw(1, textGlyphs, whiteBrush, baseLayout);
+
+    // text outline
+    surface->EmitDrawOutline(2, 5, textGlyphs, redBrush, textBaseLayouts.back());
 }
 
 void create2dResources()
@@ -148,7 +144,7 @@ void create2dResources()
 
     surface->LoadGlyphs(copyCmdAlloc, fontFiraCode, alphabetGlyphsIDs);
 
-    textBaseLayouts.resize(3);
+    textBaseLayouts.resize(4);
 
     layoutDesc.position = { 200, 300 };
     layoutDesc.scale = { 14, 14 };
@@ -161,6 +157,10 @@ void create2dResources()
     layoutDesc.position = { 200, 500 };
     layoutDesc.scale = { 40, 40 };
     textBaseLayouts[2] = surface->CreateLayout(layoutDesc); // big
+
+    layoutDesc.position = { 200, 620 };
+    layoutDesc.scale = { 40, 40 };
+    textBaseLayouts[3] = surface->CreateLayout(layoutDesc); // outline text
 
     whiteBrush = surface->CreateBrush({ .color = Colors::White });
 

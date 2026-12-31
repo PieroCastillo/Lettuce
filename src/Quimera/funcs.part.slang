@@ -2,16 +2,19 @@ implementing LettuceQuimera;
 
 __include "types.part.slang";
 
-void UnpackDrawCommandFlags(uint flags, out uint geometryHeap, out uint brushHeap, out uint effectHeap, out bool ignoreTransform, out bool clipped)
+void UnpackDrawCommandFlags(uint flags,
+                            out uint geometryHeap, out uint brushHeap, out uint effectHeap,
+                            out bool isStroke, out bool ignoreTransform, out bool clipped)
 {
     geometryHeap = (flags >> 0) & 0xF;
     brushHeap = (flags >> 4) & 0xF;
     effectHeap = (flags >> 8) & 0xF;
+    isStroke = ((flags >> 29) & 1) != 0;
     ignoreTransform = ((flags >> 30) & 1) != 0;
     clipped = ((flags >> 31) & 1) != 0;
 }
 
-bool IntersectImplicit(float2 localPos, ImplicitGeometryStorage geom)
+float EvalImplicitSDF(in float2 localPos, in ImplicitGeometryStorage geom)
 {
     float maxRadius = 0.5;
     // clamps values
@@ -24,6 +27,11 @@ bool IntersectImplicit(float2 localPos, ImplicitGeometryStorage geom)
     float2 q = abs(localPos) - 0.5 + radius;
     // uses SDF
     float sd = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+    return sd;
+}
 
+bool IntersectImplicit(in float2 localPos, in ImplicitGeometryStorage geom)
+{
+    float sd = EvalImplicitSDF(localPos, geom);
     return sd <= 0.0;
 }
