@@ -24,6 +24,8 @@ namespace Lettuce::Quimera
         uint32_t height;
         uint32_t drawCommandCount;
         uint32_t layoutCount;
+        float4 mouse; // current X, current Y, last X, last Y
+        float4 vTime; // linear time, delta time, sinTime, cosTime
     };
 
     struct GeometryAccessData

@@ -142,18 +142,22 @@ VSOutput vertMain(uint vertexID: SV_VertexID, uint instanceID: SV_InstanceID)
     VSOutput output;
     output.localPos = expandedPos;
     output.uv = expandedUv;
-    output.clipPos = float4(clip, drawCmd.zOrder * rcp(99999), 1);
+    // if there is any zOrder bug, you need to check here
+    var z = 1 - (float(drawCmd.zOrder) / 65535.0);
+    output.clipPos = float4(clip, z, 1);
     output.drawCommandIdx = instanceID;
 
     return output;
 }
 
 [shader("fragment")]
-PSOutput fragMain(VSOutput input)
+PSOutput fragMain(VSOutput input, float4 fragCoord: SV_Position)
 {
+    var surfaceData = reinterpret<Ptr<SurfaceData>>(pc.surfaceDataAddr)[0];
     var drawCmds = reinterpret<Ptr<DrawCommand>>(pc.drawCommandsAddr);
     var implicitGeometries = reinterpret<Ptr<ImplicitGeometryStorage>>(pc.implicitGeometriesAddr);
     var solidColorBrushes = reinterpret<Ptr<SolidColorBrushStorage>>(pc.solidColorBrushesAddr);
+    var revealBrushes = reinterpret<Ptr<RevealBrushStorage>>(pc.revealBrushesAddr);
     var glyphInstances = reinterpret<Ptr<GlyphInstanceStorage>>(pc.glyphInstancesAddr);
     var glyphs = reinterpret<Ptr<GlyphGeometryStorage>>(pc.glyphGeometriesAddr);
 
@@ -161,16 +165,27 @@ PSOutput fragMain(VSOutput input)
 
     uint brushHeap, geometryHeap, effectHeap;
     bool ignoreTransform, clipped, isStroke;
+    const var pixelCoord = fragCoord.xy;
 
     UnpackDrawCommandFlags(drawCmd.flags, geometryHeap, brushHeap, effectHeap, isStroke, ignoreTransform, clipped);
 
-    if (brushHeap != 0)
-        discard;
-
-    var brush = solidColorBrushes[drawCmd.brushIdx];
-
     PSOutput output;
-    output.color = brush.color;
+
+    if (brushHeap == 0)
+    {
+        var brush = solidColorBrushes[drawCmd.brushIdx];
+        output.color = brush.color;
+    }
+    else if (brushHeap == 1)
+    {
+        var brush = revealBrushes[drawCmd.brushIdx];
+        output.color = EvalRevealBrush(pixelCoord, surfaceData, brush);
+    }
+    else
+    {
+        discard;
+    }
+
     output.pick = (input.drawCommandIdx + 1) | (1 << 31); // first zero
 
     switch (geometryHeap)
@@ -197,8 +212,8 @@ PSOutput fragMain(VSOutput input)
         var alpha = 0.0;
         if (isStroke)
         {
-            var outer = smoothstep(strokeThreshold - width,strokeThreshold + width,sd);
-            var inner = smoothstep(0.5 - width,0.5 + width,sd);
+            var outer = smoothstep(strokeThreshold - width, strokeThreshold + width, sd);
+            var inner = smoothstep(0.5 - width, 0.5 + width, sd);
 
             alpha = outer * (1.0 - inner);
         }
@@ -208,7 +223,7 @@ PSOutput fragMain(VSOutput input)
         }
 
         // needs hardware color blending enable
-        output.color = float4(brush.color.xyz, alpha);
+        output.color.w = alpha;
         // debug: output.color = float4(sd, sd, sd, alpha);
     }
     break;

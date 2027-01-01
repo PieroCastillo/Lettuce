@@ -8,6 +8,9 @@ struct SurfaceData
     uint32_t height;
     uint32_t drawCommandCount;
     uint32_t layoutCount;
+    float4 mouse; // current X, current Y, last X, last Y
+    float4 vTime; // linear time, delta time, sinTime, cosTime
+    float frameRate;
 };
 
 struct ImplicitGeometryStorage
@@ -36,6 +39,13 @@ struct GlyphGeometryStorage
 struct SolidColorBrushStorage
 {
     float4 color;
+};
+
+struct RevealBrushStorage
+{
+    float4 baseColor;
+    float4 revealColor;
+    float radius;
 };
 
 struct TransformStorage
@@ -78,4 +88,5 @@ struct PushConstants
     uint64_t implicitGeometriesAddr;
     uint64_t glyphGeometriesAddr;
     uint64_t solidColorBrushesAddr;
+    uint64_t revealBrushesAddr;
 };

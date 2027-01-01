@@ -6,6 +6,7 @@ Created by @PieroCastillo on 2026-05-29
 
 // standard headers
 #include <atomic>
+#include <chrono>
 #include <mutex>
 #include <unordered_map>
 
@@ -54,6 +55,7 @@ namespace Lettuce::Quimera
         GpuPoolAllocator<ImplicitGeometryStorage> bImplicitGeometry;
         GpuPoolAllocator<GlyphGeometryStorage> bGlyphGeometry;
         GpuPoolAllocator<SolidColorBrushStorage> bSolidColorBrush;
+        GpuPoolAllocator<RevealBrushStorage> bRevealBrush;
 
         std::vector<GlyphInstanceStorage> vGlyphInstances;
         std::vector<DrawCommand> vDrawCommands;

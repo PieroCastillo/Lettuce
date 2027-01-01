@@ -37,7 +37,7 @@ void initLettuce()
     };
     device.Create(deviceCI);
 
-    swapchain = device.CreateSwapchain(GetSwapchainDesc(window));
+    swapchain = device.CreateSwapchain(GetSwapchainDesc(window, true));
 
     CommandAllocatorDesc cmdAllocDesc = {
         .queueType = QueueType::Graphics,
@@ -163,6 +163,8 @@ void initWindow()
 {
     InitGlfw();
     window = glfwCreateWindow(width, height, "My Lettuce Window", NULL, NULL);
+    const auto transparent = glfwGetWindowAttrib(window, GLFW_TRANSPARENT_FRAMEBUFFER);
+    std::println("GLFW transparent framebuffer: {}", transparent);
 }
 
 void cleanupWindow()

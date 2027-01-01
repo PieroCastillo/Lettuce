@@ -120,6 +120,12 @@ auto Surface::CreateBrush(const SolidColorBrushDesc& desc) -> Brush
     return impl->brushes.allocate({ brushIdx, (uint32_t)BrushHeap::SolidColor });
 }
 
+auto Surface::CreateBrush(const RevealBrushDesc& desc) -> Brush
+{
+    auto brushIdx = impl->bRevealBrush.push_back({ desc.baseColor, desc.revealColor, desc.radius });
+    return impl->brushes.allocate({ brushIdx, (uint32_t)BrushHeap::Reveal });
+}
+
 auto Surface::CreateLayout(const LayoutDesc& desc) -> Layout
 {
     auto layoutIdx = impl->bLayouts.push_back({ desc.position, desc.scale, desc.skew, desc.anchorPoint, desc.rotation });

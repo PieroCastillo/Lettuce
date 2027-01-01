@@ -225,6 +225,7 @@ namespace Lettuce::Core
     struct SwapchainDesc
     {
         bool clipped;
+        bool requestAlpha;
         void* windowPtr;
         void* applicationPtr;
         ColorClear targetColor;

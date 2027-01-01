@@ -26,16 +26,43 @@ Created by @PieroCastillo on 2026-09-03
 
 using Clock = std::chrono::steady_clock;
 constexpr float PI = std::numbers::pi_v<float>;
+constexpr auto TransparentTargetColorClear = ColorClear{ { 0, 0, 0, 0 } };
+constexpr auto DefaultTargetColorClear = ColorClear{ { 0.5f, 0.5f, 0.5f, 1 } };
 
 float Sine(float t) { return std::sin(t); }
 float Lerp(float a, float b, float t) { return a + (b - a) * t; }
 float4 Lerp(float4 a, float4 b, float t) { return a + (b - a) * t; }
 float NormalizeSine(float t) { return (Sine(t) + 1.0f) * 0.5f; }
 
-auto GetSwapchainDesc(GLFWwindow* window) -> Lettuce::Core::SwapchainDesc
+struct MousePollState {
+    double x = 0.0;
+    double y = 0.0;
+    double lastLeftPressX = 0.0;
+    double lastLeftPressY = 0.0;
+    bool leftDown = false;
+    bool prevLeftDown = false;
+};
+
+void updateMouseFrame(GLFWwindow* window, MousePollState& mouse)
+{
+    glfwGetCursorPos(window, &mouse.x, &mouse.y);
+
+    // get current state
+    mouse.prevLeftDown = mouse.leftDown;
+    mouse.leftDown = (glfwGetMouseButton(window, GLFW_MOUSE_BUTTON_LEFT) == GLFW_PRESS);
+
+    // pressed this frame
+    if (mouse.leftDown && !mouse.prevLeftDown) {
+        mouse.lastLeftPressX = mouse.x;
+        mouse.lastLeftPressY = mouse.y;
+    }
+}
+
+auto GetSwapchainDesc(GLFWwindow* window, bool backdrop = false) -> Lettuce::Core::SwapchainDesc
 {
     Lettuce::Core::SwapchainDesc desc;
     desc.clipped = true;
+    desc.requestAlpha = backdrop;
 #if defined(WIN32_) || defined(_WIN32) || defined(WIN32)
     desc.windowPtr = glfwGetWin32Window(window);
     desc.applicationPtr = GetModuleHandle(NULL);
@@ -43,7 +70,7 @@ auto GetSwapchainDesc(GLFWwindow* window) -> Lettuce::Core::SwapchainDesc
     desc.windowPtr = glfwGetWaylandWindow(window);
     desc.applicationPtr = glfwGetWaylandDisplay();
 #endif
-    desc.targetColor = ColorClear{{ 0.5, 0.5, 0.5, 1} };
+    desc.targetColor = backdrop ? TransparentTargetColorClear : DefaultTargetColorClear;
     return desc;
 }
 
@@ -51,7 +78,7 @@ void InitGlfw()
 {
     glfwSetErrorCallback([](int error, const char* description) noexcept {
         std::println(stderr, "GLFW Error ({}): {}", error, description ? description : "No Description");
-    });
+        });
 #ifdef __linux__
     unsetenv("GSETTINGS_SCHEMA_DIR");
     unsetenv("GTK_PATH");
@@ -63,5 +90,6 @@ void InitGlfw()
     glfwWindowHint(GLFW_DECORATED, GLFW_TRUE);
     glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
     glfwWindowHint(GLFW_RESIZABLE, GLFW_TRUE);
+    glfwWindowHint(GLFW_TRANSPARENT_FRAMEBUFFER, GLFW_TRUE);
 }
 #endif // SAMPLES_APP_COMMON_HPP

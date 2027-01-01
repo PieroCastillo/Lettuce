@@ -52,7 +52,7 @@ auto Device::CreatePipeline(const PrimitiveShadingPipelineDesc& desc) -> Pipelin
     {
         depthStencilState.depthTestEnable = VK_TRUE;
         depthStencilState.depthWriteEnable = VK_TRUE;
-        depthStencilState.depthCompareOp = VK_COMPARE_OP_LESS;
+        depthStencilState.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
         depthStencilState.depthBoundsTestEnable = VK_FALSE;
         depthStencilState.stencilTestEnable = VK_FALSE;
         depthStencilState.minDepthBounds = 0.0f;
@@ -194,7 +194,7 @@ auto Device::CreatePipeline(const MeshShadingPipelineDesc& desc) -> Pipeline
     {
         depthStencilState.depthTestEnable = VK_TRUE;
         depthStencilState.depthWriteEnable = VK_TRUE;
-        depthStencilState.depthCompareOp = VK_COMPARE_OP_LESS;
+        depthStencilState.depthCompareOp = VK_COMPARE_OP_LESS_OR_EQUAL;
         depthStencilState.depthBoundsTestEnable = VK_FALSE;
         depthStencilState.stencilTestEnable = VK_FALSE;
         depthStencilState.minDepthBounds = 0.0f;

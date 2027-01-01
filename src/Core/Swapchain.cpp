@@ -128,8 +128,7 @@ void setupVkSwapchain(SwapchainVK& swapchainVK, DeviceImpl* impl, VkPhysicalDevi
         VK_COMPOSITE_ALPHA_INHERIT_BIT_KHR,
     };
 
-    VkCompositeAlphaFlagBitsKHR compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
-
+    VkCompositeAlphaFlagBitsKHR compositeAlpha = createInfo.requestAlpha ? VK_COMPOSITE_ALPHA_PRE_MULTIPLIED_BIT_KHR : VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
     bool foundAlpha = false;
 
     for (auto mode : alphaModes)
@@ -142,8 +141,12 @@ void setupVkSwapchain(SwapchainVK& swapchainVK, DeviceImpl* impl, VkPhysicalDevi
         }
     }
 
+    DebugPrint("[SWAPCHAIN]","Composite alpha supported: {:#010b}", sc.supportedCompositeAlpha);
+    DebugPrint("[SWAPCHAIN]","Surface Format: {:#x}", (uint32_t)surfaceFormat.format);
+    DebugPrint("[SWAPCHAIN]","Present Mode  : {:#x}", (uint32_t)surfacePresentMode);
+
     if (!foundAlpha)
-        throw std::runtime_error("No supported composite alpha mode.");
+        compositeAlpha = VK_COMPOSITE_ALPHA_OPAQUE_BIT_KHR;
 
     // Store selected configuration
     swapchainVK.ltFormat = FromVkFormat(surfaceFormat.format);

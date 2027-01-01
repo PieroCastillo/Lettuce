@@ -76,12 +76,18 @@ namespace Lettuce::Quimera
         float4 color;
     };
 
+    struct RevealBrushDesc
+    {
+        float4 baseColor;
+        float4 revealColor;
+        float radius;
+    };
+
     struct FontDesc
     {
         std::span<const uint8_t> fontData;
     };
 
-    
     struct Glyph
     {
         Font font;
@@ -107,6 +113,8 @@ namespace Lettuce::Quimera
         TextureView rtPick; // FORMAT: Atomic_R32_UInt
         Extend renderArea;
         LoadOp rtLoadOp;
+        float2 currentMousePos;
+        float2 lastPressedMousePos;
     };
 
     struct SurfaceImpl;
@@ -135,6 +143,7 @@ namespace Lettuce::Quimera
         auto CreateGeometry(const ImplicitGeometryDesc&) -> Geometry;
         auto CreateFont(const FontDesc&) -> Font;
         auto CreateBrush(const SolidColorBrushDesc&) -> Brush;
+        auto CreateBrush(const RevealBrushDesc&) -> Brush;
         auto CreateLayout(const LayoutDesc&) -> Layout;
 
         void Destroy(Font);
@@ -145,10 +154,10 @@ namespace Lettuce::Quimera
         void Update(Geometry obj, ImplicitGeometryProperties prop, float4 target);
         void Update(Brush obj, SolidColorBrushProperties prop, float4 target);
 
-        void EmitDraw(uint32_t zOrder, Geometry geometry, Brush brush, Layout layout);
-        void EmitDraw(uint32_t zOrder, std::span<const Glyph> text, Brush brush, Layout baseLayout);
-        void EmitDrawOutline(uint32_t zOrder, float strokeWidth, Geometry geometry, Brush brush, Layout layout);
-        void EmitDrawOutline(uint32_t zOrder, float strokeWidth, std::span<const Glyph> text, Brush brush, Layout baseLayout);
+        void EmitDraw(uint32_t relativeZOrder, Geometry geometry, Brush brush, Layout layout);
+        void EmitDraw(uint32_t relativeZOrder, std::span<const Glyph> text, Brush brush, Layout baseLayout);
+        void EmitDrawOutline(uint32_t relativeZOrder, float strokeWidth, Geometry geometry, Brush brush, Layout layout);
+        void EmitDrawOutline(uint32_t relativeZOrder, float strokeWidth, std::span<const Glyph> text, Brush brush, Layout baseLayout);
 
         [[nodiscard]] auto GetImplementation() noexcept -> SurfaceImpl* { return impl; }
     };
@@ -156,9 +165,13 @@ namespace Lettuce::Quimera
     struct SurfacePass
     {
     private:
+        using clock = std::chrono::steady_clock;
+        using timePoint = clock::time_point;
         Surface* surfPtr;
+        timePoint m_start{};
+        timePoint m_last{};
     public:
-        explicit SurfacePass(Surface& surface) : surfPtr(&surface) {}
+        explicit SurfacePass(Surface& surface);
 
         void Record(CommandBuffer&, const SurfacePassRecordDesc&);
     };

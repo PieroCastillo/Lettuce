@@ -34,6 +34,7 @@ void SurfaceImpl::Create(const SurfaceDesc& desc)
     bImplicitGeometry = GpuPoolAllocator<ImplicitGeometryStorage>(*pDevice, desc.maxImplicitGeometries);
     bGlyphGeometry = GpuPoolAllocator<GlyphGeometryStorage>(*pDevice, desc.maxGlyphInstances);
     bSolidColorBrush = GpuPoolAllocator<SolidColorBrushStorage>(*pDevice, desc.maxBrushes);
+    bRevealBrush = GpuPoolAllocator<RevealBrushStorage>(*pDevice, desc.maxBrushes);
 
     dtSurface = pDevice->CreateDescriptorTable({ 10000, 10, 10000 });
 
@@ -93,6 +94,7 @@ void SurfaceImpl::Destroy()
 
     pDevice->Destroy(dtSurface);
 
+    bRevealBrush.reset();
     bSolidColorBrush.reset();
     bGlyphGeometry.reset();
     bGlyphInstance.reset();

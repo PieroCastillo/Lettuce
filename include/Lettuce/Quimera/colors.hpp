@@ -69,5 +69,19 @@ namespace Lettuce::Quimera::Colors
     constexpr auto Wheat = float4(0.961f, 0.871f, 0.702f, 1.0f);
     constexpr auto White = float4(1.000f, 1.000f, 1.000f, 1.0f);
     constexpr auto Yellow = float4(1.000f, 1.000f, 0.000f, 1.0f);
+
+    // Neutral - Light to Dark
+    constexpr auto Neutral0   = float4(0.984f, 0.984f, 0.984f, 1.0f);
+    constexpr auto Neutral5   = float4(0.961f, 0.965f, 0.969f, 1.0f);
+    constexpr auto Neutral10  = float4(0.929f, 0.933f, 0.941f, 1.0f);
+    constexpr auto Neutral20  = float4(0.871f, 0.878f, 0.886f, 1.0f);
+    constexpr auto Neutral30  = float4(0.761f, 0.773f, 0.788f, 1.0f);
+    constexpr auto Neutral40  = float4(0.612f, 0.627f, 0.647f, 1.0f);
+    constexpr auto Neutral50  = float4(0.478f, 0.494f, 0.514f, 1.0f);
+    constexpr auto Neutral60  = float4(0.365f, 0.380f, 0.400f, 1.0f);
+    constexpr auto Neutral70  = float4(0.255f, 0.267f, 0.286f, 1.0f);
+    constexpr auto Neutral80  = float4(0.165f, 0.176f, 0.192f, 1.0f);
+    constexpr auto Neutral90  = float4(0.098f, 0.106f, 0.118f, 1.0f);
+    constexpr auto Neutral100 = float4(0.055f, 0.059f, 0.067f, 1.0f);
 };
 #endif // LETTUCE_QUIMERA_COLORS_HPP

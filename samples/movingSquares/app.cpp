@@ -25,6 +25,7 @@ uint32_t width = 1366;
 uint32_t height = 768;
 uint32_t oldFbWidth = width;
 uint32_t oldFbHeight = height;
+MousePollState mouseState = {};
 
 std::unique_ptr<Device> device;
 std::unique_ptr<Surface> surface;
@@ -38,18 +39,20 @@ TextureView tPickTarget;
 Layout squareLayout;
 Layout circleLayout;
 Layout roundRectLayout;
+Layout revealShapeLayout;
 Geometry square;
 Geometry circle;
 Geometry roundRect;
 Brush redBrush;
 Brush blueBrush;
 Brush yellowBrush;
+Brush revealBackgroundBrush;
+Brush revealStrokeBrush;
 
 Font fontFiraCode;
 std::vector<Layout> textBaseLayouts;
 Brush whiteBrush;
 std::vector<Glyph> textGlyphs;
-
 
 void draw2dScene(uint32_t fbWidth, uint32_t fbHeight)
 {
@@ -80,11 +83,13 @@ void draw2dScene(uint32_t fbWidth, uint32_t fbHeight)
     surface->EmitDraw(3, circle, redBrush, circleLayout);
     surface->EmitDraw(2, roundRect, yellowBrush, roundRectLayout);
     surface->EmitDrawOutline(5, 10, roundRect, redBrush, roundRectLayout);
+    surface->EmitDraw(6, roundRect, revealBackgroundBrush, revealShapeLayout);
+    surface->EmitDrawOutline(6, 6, roundRect, revealStrokeBrush, revealShapeLayout);
     for (auto baseLayout : textBaseLayouts)
-        surface->EmitDraw(1, textGlyphs, whiteBrush, baseLayout);
+        surface->EmitDraw(2, textGlyphs, whiteBrush, baseLayout);
 
     // text outline
-    surface->EmitDrawOutline(2, 5, textGlyphs, redBrush, textBaseLayouts.back());
+    surface->EmitDrawOutline(1, 5, textGlyphs, redBrush, textBaseLayouts.back());
 }
 
 void create2dResources()
@@ -103,6 +108,10 @@ void create2dResources()
     layoutDesc.scale = { 250, 150 };
     roundRectLayout = surface->CreateLayout(layoutDesc);
 
+    layoutDesc.position = { 400, 420 };
+    layoutDesc.scale = { 200, 200 };
+    revealShapeLayout = surface->CreateLayout(layoutDesc);
+
     ImplicitGeometryDesc squareData = {};
     square = surface->CreateGeometry(squareData);
 
@@ -119,6 +128,9 @@ void create2dResources()
     redBrush = surface->CreateBrush({ .color = Colors::Red });
     blueBrush = surface->CreateBrush({ .color = Colors::Blue });
     yellowBrush = surface->CreateBrush({ .color = Colors::Yellow });
+    revealBackgroundBrush = surface->CreateBrush({ .baseColor = Colors::Neutral20, .revealColor = Colors::Neutral40, .radius = 90});
+    revealStrokeBrush = surface->CreateBrush({ .baseColor = Colors::Neutral30, .revealColor = Colors::Neutral50, .radius = 120});
+
     // prepare for copy ops
     auto copyCmdAlloc = device->CreateCommandAllocator({ QueueType::Copy });
 
@@ -182,6 +194,7 @@ void mainLoop()
 {
     while (!glfwWindowShouldClose(window))
     {
+        updateMouseFrame(window, mouseState);
         glfwGetFramebufferSize(window, (int*)&width, (int*)&height);
 
         if (width == 0 || height == 0)
@@ -232,6 +245,8 @@ void mainLoop()
             .rtPick = tPickTarget,
             .renderArea = { 0, 0, fbSize.width, fbSize.height },
             .rtLoadOp = LoadOp::Clear,
+            .currentMousePos = { mouseState.x, mouseState.y },
+            .lastPressedMousePos = { mouseState.lastLeftPressX, mouseState.lastLeftPressY },
         };
         surfacePass->Record(cmd, record2d);
 

@@ -4,6 +4,7 @@
 #include <cstring>
 #include <memory>
 #include <memory_resource>
+#include <numbers>
 #include <ranges>
 #include <span>
 #include <vector>
@@ -19,13 +20,27 @@
 using namespace Lettuce::Quimera;
 using namespace Lettuce::Core;
 
+SurfacePass::SurfacePass(Surface& surface) : surfPtr(&surface)
+{
+    m_start = clock::now();
+    m_last = m_start;
+}
+
 void SurfacePass::Record(CommandBuffer& cmd, const SurfacePassRecordDesc& desc)
 {
     auto* surfImpl = surfPtr->impl;
 
+    // tick
+    auto now = clock::now();
+    auto nowSec = std::chrono::duration_cast<std::chrono::duration<float>>(now - m_start).count();
+    auto deltaSec = std::chrono::duration_cast<std::chrono::duration<float>>(now - m_last).count();
+    m_last = now;
+    constexpr double WrapPeriod = 1000 * 2 * std::numbers::pi_v<double>;
+    float shaderTime = static_cast<float>(std::fmod(nowSec, WrapPeriod));
+
     // sort commands by depth
     auto& drawCmds = surfImpl->vDrawCommands;
-    std::ranges::stable_sort(drawCmds, std::ranges::greater{}, &DrawCommand::zOrder);
+    std::ranges::stable_sort(drawCmds, std::ranges::less{}, &DrawCommand::zOrder);
     auto drawCmdCount = (uint32_t)drawCmds.size();
 
     auto& glyphInstances = surfImpl->vGlyphInstances;
@@ -58,7 +73,14 @@ void SurfacePass::Record(CommandBuffer& cmd, const SurfacePassRecordDesc& desc)
     // }
 
     // set width & height
-    *(surfImpl->surfaceData) = { static_cast<uint32_t>(desc.renderArea.w), static_cast<uint32_t>(desc.renderArea.h), drawCmdCount, (uint32_t)(surfImpl->bLayouts.size() / sizeof(TransformStorage)) };
+    *(surfImpl->surfaceData) = SurfaceData{
+        .width = static_cast<uint32_t>(desc.renderArea.w),
+        .height = static_cast<uint32_t>(desc.renderArea.h),
+        .drawCommandCount = drawCmdCount,
+        .layoutCount = (uint32_t)(surfImpl->bLayouts.size() / sizeof(TransformStorage)),
+        .mouse = { desc.currentMousePos, desc.lastPressedMousePos },
+        .vTime = { shaderTime, deltaSec, std::sinf(nowSec), std::cos(nowSec) },
+    };
 
     std::array<std::byte, sizeof(PushAllocationBinding) * 9> buffer;
     std::pmr::monotonic_buffer_resource pool{ buffer.data(), buffer.size() };
@@ -72,6 +94,7 @@ void SurfacePass::Record(CommandBuffer& cmd, const SurfacePassRecordDesc& desc)
         surfImpl->bImplicitGeometry.getView(),
         surfImpl->bGlyphGeometry.getView(),
         surfImpl->bSolidColorBrush.getView(),
+        surfImpl->bRevealBrush.getView(),
     }, &pool };
 
     BarrierDesc bCompVert[] = { {

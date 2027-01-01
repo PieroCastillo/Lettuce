@@ -35,3 +35,21 @@ bool IntersectImplicit(in float2 localPos, in ImplicitGeometryStorage geom)
     float sd = EvalImplicitSDF(localPos, geom);
     return sd <= 0.0;
 }
+
+float4 EvalRevealBrush(in float2 pixelCoord, in SurfaceData surf, in RevealBrushStorage rev)
+{
+    float2 delta = pixelCoord - surf.mouse.xy;
+    float dist = length(delta);
+
+    float radius = rev.radius;
+
+    // Soft radial falloff
+    float reveal = 1.0 - smoothstep(radius * 0.15, radius, dist);
+
+    // Subtle central highlight
+    float core = exp(-dist * dist / (radius * radius * 0.12));
+
+    float4 color = lerp(rev.baseColor, rev.revealColor, reveal * 0.55);
+    color.rgb += rev.revealColor.rgb * core * 0.12;
+    return color;
+}

@@ -39,6 +39,13 @@ namespace Lettuce::Quimera
         float4 color;
     };
 
+    struct RevealBrushStorage
+    {
+        float4 baseColor;
+        float4 revealColor;
+        float radius;
+    };
+
     struct TransformStorage
     {
         float2 position;

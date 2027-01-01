@@ -22,6 +22,7 @@ namespace Lettuce::Quimera
     enum class BrushHeap : uint32_t
     {
         SolidColor = 0,
+        Reveal = 1,
     };
 
     struct DrawCommand
